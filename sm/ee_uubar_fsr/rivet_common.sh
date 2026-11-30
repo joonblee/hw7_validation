@@ -103,7 +103,7 @@ PY
 }
 run_sample() (
     local sample=$1 input=$2 destination=$3 compatibility_dir=
-    if [[ "$rivet_version" == *"3.1.8"* ]]; then
+    if [[ "$rivet_version" == *"3.1."* ]]; then
         compatibility_dir=$(mktemp -d)
         trap 'rm -rf -- "$compatibility_dir"' EXIT
     fi

@@ -11,19 +11,15 @@ chunk=$3
 work=$(mktemp -d "$campaign/work/worker.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 cd "$work"
+source "$src/shower_common.sh"
 case "$stage" in
+  build_pythia)
+    build_pythia "$src" pythia_shower
+    mv pythia_shower "$campaign/plugin/"
+    exit 0;;
   shower)
-    case "$sample" in
-      angular_one) offset=0;; dipole_one) offset=1;;
-      angular_full) offset=2;; dipole_full) offset=3;;
-      *) exit 2;;
-    esac
-    seed=$((41001 + 4 * 10#$chunk + offset))
-    cp "$src/common.in" "$src/$sample.in" .
-    gzip -dc "$src/unweighted_events.lhe.gz" > born.lhe
-    Herwig read "$sample.in"
-    Herwig run "$sample.run" -s "$seed"
-    awk '$1=="E"{n++} END{exit n!=1000}' "$sample.hepmc"
+    seed=$(shower_seed "$sample" "$chunk")
+    run_shower "$src" "$sample" "$seed" "$campaign/plugin/pythia_shower"
     mv "$sample.hepmc" "$campaign/hepmc/$chunk/$sample.hepmc"
     exit 0;;
 esac
@@ -56,7 +52,11 @@ case "$stage" in
     check_count "$sample.yoda" 100000
     mv "$sample.yoda" "$campaign/results/";;
   plot)
-    for f in "$campaign"/results/*.yoda; do ln -s "$f" .; done
+    for model in "${shower_samples[@]}"; do
+      file="$campaign/results/$model.yoda"
+      check_count "$file" 100000
+      ln -s "$file" .
+    done
     python3 "$src/plot_rivet.py" .
     mv shower_comparison.pdf "$campaign/results/";;
   *) exit 2;;

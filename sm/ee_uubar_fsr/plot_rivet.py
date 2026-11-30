@@ -1,5 +1,6 @@
 """Plot nominal Rivet histograms. Run with the same Python/YODA as Rivet."""
 import argparse
+import os
 from pathlib import Path
 from shutil import copyfile
 from tempfile import TemporaryDirectory
@@ -16,8 +17,10 @@ import yoda
 SAMPLES = {
     "angular_one": ("Angular · one", "#2367aa", "--"),
     "dipole_one": ("Dipole · one", "#c35222", "--"),
+    "pythia_one": ("Pythia · one", "#148059", "--"),
     "angular_full": ("Angular · full", "#2367aa", "-"),
     "dipole_full": ("Dipole · full", "#c35222", "-"),
+    "pythia_full": ("Pythia · full", "#148059", "-"),
 }
 DR = [0, .02, .05, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1]
 KT = [0, .5, 1, 2, 3, 5, 10, 15, 20, 30, 50]
@@ -26,9 +29,14 @@ ANGLE = r"$\ln(R/\Delta R)$"
 LOGKT = r"$\ln(k_t/\mathrm{GeV})$"
 
 
-def load(directory):
+def load(directory, herwig_only=False):
+    have_pythia = any((directory / ("pythia_" + mode + ".yoda")).exists()
+                      for mode in ("one", "full"))
+
     data = {}
     for sample in SAMPLES:
+        if sample.startswith("pythia_") and (herwig_only or not have_pythia):
+            continue
         objects = yoda.read(str(directory / (sample + ".yoda")))
         data[sample] = {k.rsplit("/", 1)[-1]: v for k, v in objects.items()
                         if k.startswith("/EE_UUBAR_FSR") and "[" not in k}
@@ -40,6 +48,17 @@ def load(directory):
 def bin_density(b, volume):
     # Rivet 4 finalised estimates already contain differential densities.
     return b.val() if hasattr(b, "val") else b.sumW()/volume
+
+
+def comparisons(data):
+    for mode in ("one", "full"):
+        for top, base, label, colour in [
+            ("dipole", "angular", "Dip./Ang.", "#54416d"),
+            ("pythia", "dipole", "Pythia/Dip.", "#148059"),
+        ]:
+            num, den = top + "_" + mode, base + "_" + mode
+            if num in data and den in data:
+                yield num, den, label + " · " + mode, colour
 
 
 def overlays(pdf, data, heading, panels, ylabel):
@@ -60,14 +79,13 @@ def overlays(pdf, data, heading, panels, ylabel):
             ax.stairs(density, edges, color=colour, linestyle=style, label=label)
         rx.sharex(ax)
         ax.tick_params(labelbottom=False)
-        for mode in ("one","full"):
-            if "angular_"+mode not in densities: continue
-            a, d = densities["angular_"+mode], densities["dipole_"+mode]
-            rx.stairs(ratio(d,a), edges, linestyle=SAMPLES["dipole_"+mode][2], color="#54416d", baseline=None, label="Dip./Ang. · "+mode)
+        for num, den, label, colour in comparisons(data):
+            rx.stairs(ratio(densities[num], densities[den]), edges, linestyle=SAMPLES[num][2],
+                      color=colour, baseline=None, label=label)
         ax.legend(frameon=False, fontsize=7)
-        rx.legend(frameon=False, fontsize=6, loc="upper right")
+        rx.legend(frameon=False, fontsize=6, loc="upper right", ncol=2)
         rx.axhline(1,color="gray",lw=.7)
-        rx.set(xlabel=xlabel,ylabel="Dip./Ang.")
+        rx.set(xlabel=xlabel,ylabel="Ratio")
         ax.set( ylabel=ylabel, title=title, ylim=(0, None))
     for ax in axes[len(panels):]+ratios[len(panels):]:
         ax.set_visible(False)
@@ -81,40 +99,51 @@ def ratio(d, a):
 
 
 def plane_page(pdf, data, tag, radius):
-    fig = plt.figure(figsize=(5*len(data),7), constrained_layout=True)
-    grid = fig.add_gridspec(2,len(data))
-    axes = [fig.add_subplot(grid[0,i]) for i in range(len(data))]
-    maps = []
+    modes = [mode for mode in ("one", "full") if "angular_" + mode in data]
+    ncols = len(data) // len(modes)
+    fig = plt.figure(figsize=(4.8*ncols, 6.5*len(modes)), constrained_layout=True)
+    grid = fig.add_gridspec(2*len(modes), ncols)
+    maps = {}
     for sample in data:
         h = data[sample][tag + "_plane"]
         x, y = np.array(h.xEdges()), np.array(h.yEdges())
         density = [[bin_density(h.binAt(xx, yy), dx*dy)
                     for xx, dx in zip((x[1:]+x[:-1])/2, np.diff(x))]
                    for yy, dy in zip((y[1:]+y[:-1])/2, np.diff(y))]
-        maps.append(np.array(density))
-    positives = np.concatenate([m[m > 0] for m in maps])
+        maps[sample] = np.array(density)
+    positives = np.concatenate([m[m > 0] for m in maps.values()])
     norm = LogNorm(positives.min(), max(positives.max(), positives.min()*1.01)) if positives.size else None
-    for ax, m, (label, _, _) in zip(axes, maps, [SAMPLES[k] for k in data]):
-        im = ax.pcolormesh(x, y, np.ma.masked_less_equal(m, 0), rasterized=True, norm=norm, cmap="viridis")
-        ax.legend(handles=[Patch(color="teal", label=label)], fontsize=8)
-        ax.set(xlabel=ANGLE, ylabel=LOGKT, title=label)
-    fig.colorbar(im, ax=axes, label=r"$1/N_{\rm jet}\;d^2N/(dx\,dy)$")
     from matplotlib.colors import TwoSlopeNorm
-    for i in range(0,len(data),2):
-        ax = fig.add_subplot(grid[1,i:i+2])
-        r = ratio(maps[i+1], maps[i])
-        im = ax.pcolormesh(x,y,np.ma.masked_invalid(r),cmap="coolwarm",
-                           norm=TwoSlopeNorm(vmin=0,vcenter=1,vmax=2),rasterized=True)
-        ax.set(xlabel=ANGLE,ylabel=LOGKT,title="Dipole / Angular · "+list(data)[i].split("_")[-1])
-        ax.legend(handles=[Patch(color="lightgray",label="Dipole / Angular · "+list(data)[i].split("_")[-1])], fontsize=8)
-        fig.colorbar(im,ax=ax,extend="max")
+    for row, mode in enumerate(modes):
+        group = [k for k in data if k.endswith("_" + mode)]
+        axes = []
+        for col, sample in enumerate(group):
+            ax = fig.add_subplot(grid[2*row, col])
+            axes.append(ax)
+            label = SAMPLES[sample][0]
+            im = ax.pcolormesh(x, y, np.ma.masked_less_equal(maps[sample], 0),
+                               rasterized=True, norm=norm, cmap="viridis")
+            ax.legend(handles=[Patch(color="teal", label=label)], fontsize=8)
+            ax.set(xlabel=ANGLE, ylabel=LOGKT, title=label)
+        fig.colorbar(im, ax=axes, label=r"$1/N_{\rm jet}\;d^2N/(dx\,dy)$")
+        pairs = list(comparisons(group))
+        lower = grid[2*row+1, :].subgridspec(1, len(pairs))
+        for col, (num, den, label, colour) in enumerate(pairs):
+            ax = fig.add_subplot(lower[0, col])
+            r = ratio(maps[num], maps[den])
+            im = ax.pcolormesh(x, y, np.ma.masked_invalid(r), cmap="coolwarm",
+                               norm=TwoSlopeNorm(vmin=0, vcenter=1, vmax=2), rasterized=True)
+            ax.set(xlabel=ANGLE, ylabel=LOGKT, title=label)
+            ax.legend(handles=[Patch(color=colour, label=label)], fontsize=8)
+            fig.colorbar(im, ax=ax, extend="max")
     fig.suptitle(f"Primary Lund plane · parton jets · R = {radius:g}")
     pdf.savefig(fig)
     plt.close(fig)
 
 
 def publish_pdf(source):
-    plots = Path("/data6/Users/joonblee/hw_singularity/hw7_validation/sm/ee_uubar_fsr/plots")
+    plots = Path(os.environ.get("FSR_PLOTS_DIR",
+        "/data6/Users/joonblee/hw_singularity/hw7_validation/sm/ee_uubar_fsr/plots"))
     plots.mkdir(parents=True, exist_ok=True)
     target = plots / source.name
     if source.resolve() != target.resolve():
@@ -128,8 +157,10 @@ def publish_pdf(source):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, nargs="?", default=Path("rivet_results"))
-    directory = parser.parse_args().directory
-    data = load(directory)
+    parser.add_argument("--herwig-only", action="store_true")
+    args = parser.parse_args()
+    directory = args.directory
+    data = load(directory, args.herwig_only)
     with PdfPages(directory / "shower_comparison.pdf") as pdf:
         all_data = data
         for modes in [("one",), ("full",), ("one","full")]:
