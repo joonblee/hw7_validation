@@ -1,6 +1,8 @@
 """Plot nominal Rivet histograms. Run with the same Python/YODA as Rivet."""
 import argparse
 from pathlib import Path
+from shutil import copyfile
+from tempfile import TemporaryDirectory
 
 import matplotlib
 matplotlib.use("Agg")
@@ -111,6 +113,18 @@ def plane_page(pdf, data, tag, radius):
     plt.close(fig)
 
 
+def publish_pdf(source):
+    plots = Path("/data6/Users/joonblee/hw_singularity/hw7_validation/sm/ee_uubar_fsr/plots")
+    plots.mkdir(parents=True, exist_ok=True)
+    target = plots / source.name
+    if source.resolve() != target.resolve():
+        with TemporaryDirectory(dir=plots) as staging:
+            staged = Path(staging) / target.name
+            copyfile(source, staged)
+            staged.replace(target)
+    return target
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, nargs="?", default=Path("rivet_results"))
@@ -160,7 +174,7 @@ def main():
                               for i,(lo,hi) in enumerate(zip(bounds,bounds[1:]))]
                     overlays(pdf, data, f"Primary Lund slices · R = {radius:g}", panels,
                              "Splitting density per jet")
-    print(directory / "shower_comparison.pdf")
+    print(publish_pdf(directory / "shower_comparison.pdf"))
 
 
 if __name__ == "__main__":
