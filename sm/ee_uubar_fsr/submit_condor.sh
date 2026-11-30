@@ -41,7 +41,7 @@ environment = "FSR_ACTIVATE=$activate"
 should_transfer_files = YES
 transfer_executable = False
 transfer_output_files = ""
-requirements = regexp("^tamsa[12](-ib0)?([.]|$)", TARGET.Machine, "i")
+requirements = (TARGET.FileSystemDomain == "tamsa1-ib0" || TARGET.FileSystemDomain == "tamsa2-ib0")
 +SingularityImage = "$image"
 +SingularityBind = "$bind"
 request_cpus = 1
