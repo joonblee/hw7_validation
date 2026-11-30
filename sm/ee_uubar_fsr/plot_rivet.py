@@ -24,7 +24,7 @@ SAMPLES = {
 }
 DR = [0, .02, .05, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1, 1.2, 1.6, 2, 2.4, 2.8, 3.2]
 KT = [0, .5, 1, 2, 3, 5, 10, 15, 20, 30, 50]
-Z = [0, .05, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1]
+Z = [0, .05, .1, .2, .3, .4, .5]
 ANGLE = r"$\Delta R$"
 LOGKT = r"$\ln(k_t/\mathrm{GeV})$"
 
@@ -74,6 +74,7 @@ REBIN = {
     "first_g_energy": 2,
     "first_mother_g_dr": 2,
     "first_z_g": 2,
+    "first_z_q_energy": 2,
     "first_kt": 2,
     "recoil_before_pt": 2,
     "recoil_parton_pt": 2,
@@ -175,7 +176,7 @@ def panel_range(key, edges):
         "ak4_eta": (-3, 3),
     }
     if "_z_dr" in key:
-        return (0, 1)
+        return (0, 0.5)
     if "_dr_z" in key or "_lnangle_kt" in key or key in ("fig9_2", "fig9_3"):
         return (0, 3.2)
     return ranges.get(key, (edges[0], edges[-1]))
@@ -254,13 +255,19 @@ def main():
     data = load(directory, args.herwig_only)
     with PdfPages(directory / "shower_comparison.pdf") as pdf:
         all_data = data
+        has_quark_z = ["first_z_q_energy" in sample for sample in data.values()]
+        if any(has_quark_z) and not all(has_quark_z):
+            raise ValueError("Mixed first-emission observables: refill all samples with the same plugin")
+        z_panel = (("first_z_q_energy", "Daughter quark energy fraction",
+                    r"$E_{q,\rm after}/E_{q,\rm before}$") if all(has_quark_z)
+                   else ("first_z_g", "Gluon light-cone fraction (legacy)", r"$z_g$"))
         for modes in [("one",), ("full",), ("one","full")]:
             data = {k:v for k,v in all_data.items() if k.split("_")[-1] in modes}
             overlays(pdf, data, "First accepted emission · generator vertex", [
                 ("first_g_pt", "Gluon transverse momentum", r"$p_{T,g}$ [GeV]"),
                 ("first_g_energy", "Gluon energy", r"$E_g$ [GeV]"),
                 ("first_mother_g_dr", "Mother–gluon separation", r"$\Delta R(q_{\rm before},g)$"),
-                ("first_z_g", "Gluon light-cone fraction", r"$z_g$"),
+                z_panel,
                 ("first_kt", "Gluon transverse to emitter", r"$k_{\perp,g}$ [GeV]"),
                 ("first_status", "0: Born   1: resolved   2: ambiguous", "Vertex classification"),
             ], "Density per input event")

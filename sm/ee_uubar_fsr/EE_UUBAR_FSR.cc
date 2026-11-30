@@ -20,7 +20,7 @@ public:
       book(_pt, "first_g_pt", 50, 0, 101);
       book(_energy, "first_g_energy", 50, 0, 101);
       book(_dr, "first_mother_g_dr", 60, 0, 6);
-      book(_z, "first_z_g", 50, 0, 1);
+      book(_z, "first_z_q_energy", 50, 0, 1);
       book(_kt, "first_kt", 50, 0, 101);
     }
     for (size_t i = 0; i < fig9.size(); ++i) {
@@ -46,7 +46,7 @@ public:
       s.angle.resize(zEdges.size()-1);
       for (size_t i = 0; i < ndr; ++i) {
         book(s.vertical[i], p+"lnkt_dr"+to_str(i), 42, -6., 4.5);
-        book(s.zSlice[i], p+"z_dr"+to_str(i), 50, 0., 1.);
+        book(s.zSlice[i], p+"z_dr"+to_str(i), 25, 0., std::nextafter(0.5, 1.));
       }
       for (size_t i = 0; i+1 < ktEdges.size(); ++i)
         book(s.horizontal[i], p+"lnangle_kt"+to_str(i), 41, -2.25, 8.);
@@ -109,7 +109,7 @@ private:
   std::array<Plane,2> _planes = {{Plane(0.4),Plane(1.0)}};
   const vector<double> drEdges = {0,.02,.05,.1,.2,.3,.4,.5,.6,.7,.8,.9,1,1.2,1.6,2.,2.4,2.8,3.2};
   const vector<double> ktEdges = {0,.5,1,2,3,5,10,15,20,30,50};
-  const vector<double> zEdges = {0,.05,.1,.2,.3,.4,.5,.6,.7,.8,.9,1.};
+  const vector<double> zEdges = {0,.05,.1,.2,.3,.4,.5};
   Histo1DPtr _status,_pt,_energy,_dr,_z,_kt,_jetpt,_jeteta;
   Histo1DPtr _rp,_rj,_dp,_dj,_before;
   std::array<Histo1DPtr,4> fig9;
@@ -162,13 +162,11 @@ private:
       _rj->fill(jet.pt()); _dj->fill(deltaR(target.eta(),target.phi(),jet.eta(),jet.phi()));
     }
     const auto axis = mother.p3().unit();
-    const double plusG = gluon.E() + axis.dot(gluon.p3());
-    const double plusQ = quark.E() + axis.dot(quark.p3());
     _status->fill(1);
     _pt->fill(gluon.pT()/GeV);
     _energy->fill(gluon.E()/GeV);
     _dr->fill(deltaR(mother,gluon,PSEUDORAPIDITY));
-    _z->fill(plusG/(plusQ + plusG));
+    _z->fill(quark.E()/mother.E());
     _kt->fill(axis.cross(gluon.p3()).mod()/GeV);
   }
 

@@ -39,7 +39,7 @@ A local test used the tracked LHE, Pythia 8.308, HepMC 3.2.7 and Rivet 3.1.11. W
 
 Trace the two Born flavour lines through single-particle copies. Select the first quark-to-quark-gluon vertex if exactly one Born line branches. Read the daughter momenta at that vertex, before subsequent momentum reshuffling. The status histogram distinguishes a two-parton Born event (0), a resolved emitter line (1) and other or ambiguous records (2). Each distribution is divided by the sum of event weights, including no-emission events. Full showers with two branching Born lines have ambiguous inter-line ordering and enter status 2. First-emission and recoil spectra in full mode therefore describe the single-emitter subset per input event. Inclusive jets and Lund plots use all events.
 
-The first gluon's beam-axis transverse momentum, energy and mother–gluon separation in pseudorapidity and azimuth use the collision CM frame. For these symmetric beams the initial colour dipole is also at rest in this frame. With unit vector **n** along the recorded mother three-momentum, the reported transverse momentum is |**p**g × **n**| and the gluon fraction is p⁺g/(p⁺g + p⁺q), where p⁺ = E + **n**·**p**. These are kinematic definitions reconstructed from the record. The internal Herwig evolution scale would require generator instrumentation.
+The first gluon's beam-axis transverse momentum, energy and mother–gluon separation in pseudorapidity and azimuth use the collision CM frame. For these symmetric beams the initial colour dipole is also at rest in this frame. With unit vector **n** along the recorded mother three-momentum, the reported transverse momentum is |**p**g × **n**| and the quark energy fraction is the recorded daughter quark energy divided by the recorded mother quark energy in the collision CM frame. Older YODAs retain the original gluon light-cone observable and label. These are kinematic definitions reconstructed from the record. The internal Herwig evolution scale would require generator instrumentation.
 
 ## Jets and primary Lund plane
 
@@ -51,7 +51,7 @@ Recluster each jet's constituents into one Cambridge/Aachen tree with four-vecto
 | --- | --- | --- |
 | ΔR | 0, .02, .05, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1, 1.2, 1.6, 2, 2.4, 2.8, 3.2 | ln(kT/GeV) and z |
 | kT [GeV] | 0, .5, 1, 2, 3, 5, 10, 15, 20, 30, 50 | ln(R/ΔR) |
-| z | 0, .05, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1 | ΔR |
+| z | 0, .05, .1, .2, .3, .4, .5 | ΔR |
 
 Each of these slice plots is integrated over the stated interval and differential in the plotted coordinate, per selected jet. Upper edges are exclusive. The softer-branch fraction has physical support up to 0.5. The dedicated Fig. 9 page additionally divides each slice by its finite logarithmic width, giving the average two-dimensional density. It uses the CMS slice boundaries and definitions for this 200 GeV parton-level benchmark. The CMS data use charged tracks in high-pT jets from pp collisions. [CMS primary Lund jet plane, Eq. (1) and Fig. 9](https://arxiv.org/abs/2312.16343)
 
