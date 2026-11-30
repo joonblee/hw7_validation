@@ -13,9 +13,9 @@ public:
   RIVET_DEFAULT_ANALYSIS_CTOR(EE_UUBAR_FSR);
 
   void init() {
-    _one = getOption("MODE", "full") == "one";
+
     declare(FinalState(), "FS");
-    if (_one) {
+    {
       book(_status, "first_status", 3, -0.5, 2.5);
       book(_pt, "first_g_pt", 50, 0, 101);
       book(_energy, "first_g_energy", 50, 0, 101);
@@ -27,6 +27,11 @@ public:
       if (i < 2) book(fig9[i], "fig9_"+to_str(i), 42, -6., 4.5);
       else book(fig9[i], "fig9_"+to_str(i), 36, -1., 8.);
     }
+    book(_rp,"recoil_parton_pt",51,0.,102.);
+    book(_rj,"recoil_jet_pt",51,0.,102.);
+    book(_dp,"recoil_parton_dr",50,0.,5.);
+    book(_dj,"recoil_jet_dr",50,0.,5.);
+    book(_before,"recoil_before_pt",51,0.,102.);
     book(_jetpt, "ak4_pt", 51, 0, 102);
     book(_jeteta, "ak4_eta", 60, -6, 6);
     for (auto& s : _planes) {
@@ -56,7 +61,7 @@ public:
       if (!(p.abspid() <= 6 || p.pid() == 21)) continue;
       partons.emplace_back(p.px()/GeV,p.py()/GeV,p.pz()/GeV,p.E()/GeV);
     }
-    if (_one) firstEmission(event, partons.size());
+    firstEmission(event, partons.size());
     for (auto& s : _planes) {
       fastjet::ClusterSequence cs(partons, {fastjet::antikt_algorithm, s.radius});
       std::array<bool, 2> used = {{false,false}};
@@ -78,8 +83,7 @@ public:
   void finalize() {
     if (sumOfWeights() == 0) return;
     for (auto h : {_jetpt,_jeteta}) scale(h, 1./sumOfWeights());
-    if (_one)
-      for (auto h : {_status,_pt,_energy,_dr,_z,_kt}) scale(h, 1./sumOfWeights());
+    for (auto h : {_rp,_rj,_dp,_dj,_before,_status,_pt,_energy,_dr,_z,_kt}) scale(h, 1./sumOfWeights());
     for (auto& s : _planes) {
       const double n = s.jets->sumW();
       if (n == 0) continue;
@@ -107,26 +111,56 @@ private:
   const vector<double> ktEdges = {0,.5,1,2,3,5,10,15,20,30,50};
   const vector<double> zEdges = {0,.05,.1,.2,.3,.4,.5};
   Histo1DPtr _status,_pt,_energy,_dr,_z,_kt,_jetpt,_jeteta;
-  bool _one;
+  Histo1DPtr _rp,_rj,_dp,_dj,_before;
   std::array<Histo1DPtr,4> fig9;
   const std::array<double,4> fig9Lo = {{.205,.039,1.09,8.03}};
   const std::array<double,4> fig9Hi = {{.287,.054,1.79,13.25}};
 
   void firstEmission(const Event& event, size_t nFinal) {
     if (nFinal == 2) { _status->fill(0); return; }
-    // Require a unique explicit u -> u g or ubar -> ubar g vertex.
-    Particle mother, gluon, quark;
-    size_t matches = 0;
-    for (const auto& m : event.allParticles()) {
-      if (m.abspid() != 2) continue;
-      auto ch = m.children();
-      if (ch.size() != 2) continue;
-      if (ch[0].pid() == 21) std::swap(ch[0], ch[1]);
-      if (ch[0].pid() != m.pid() || ch[1].pid() != 21) continue;
-      ++matches;
-      mother = m; quark = ch[0]; gluon = ch[1];
+    // Follow each primary flavour line; independent lines lack a global time stamp.
+    Particles born;
+    for (const auto& p : event.allParticles()) {
+      if (p.abspid() != 2) continue;
+      const auto parents = p.parents();
+      if (parents.size()==2 && parents[0].abspid()==11 && parents[1].abspid()==11)
+        born.push_back(p);
     }
-    if (matches != 1 || nFinal != 3) { _status->fill(2); return; }
+    Particle mother, gluon, quark, target;
+    size_t matches = 0;
+    if (born.size()==2) for (size_t i=0; i<2; ++i) {
+      Particle m = born[i];
+      auto children = m.children();
+      while (children.size()==1 && children.front().pid()==m.pid()) {
+        m = children.front();
+        children = m.children();
+      }
+      if (children.size()!=2) continue;
+      if (children[0].pid()==21) std::swap(children[0], children[1]);
+      if (children[0].pid()!=m.pid() || children[1].pid()!=21) continue;
+      ++matches;
+      mother=m; quark=children[0]; gluon=children[1]; target=born[1-i];
+    }
+    if (matches != 1) { _status->fill(2); return; }
+    Particle finalQ = target;
+    while (!finalQ.children().empty()) {
+      const auto same = finalQ.children(Cuts::pid == target.pid());
+      if (same.size()!=1) break;
+      finalQ = same.front();
+    }
+    vector<fastjet::PseudoJet> inputs;
+    for (const auto& p : apply<FinalState>(event,"FS").particles()) {
+      if (p.abspid()>6 && p.pid()!=21) continue;
+      inputs.emplace_back(p.px()/GeV,p.py()/GeV,p.pz()/GeV,p.E()/GeV);
+      inputs.back().set_user_index(p.genParticle()==finalQ.genParticle());
+    }
+    fastjet::ClusterSequence recoilJets(inputs,{fastjet::antikt_algorithm,0.4});
+    for (const auto& jet : recoilJets.inclusive_jets()) for (const auto& c : jet.constituents()) {
+      if (!c.user_index()) continue;
+      _before->fill(target.pT()/GeV);
+      _rp->fill(finalQ.pT()/GeV); _dp->fill(deltaR(target,finalQ));
+      _rj->fill(jet.pt()); _dj->fill(deltaR(target.eta(),target.phi(),jet.eta(),jet.phi()));
+    }
     const auto axis = mother.p3().unit();
     const double plusG = gluon.E() + axis.dot(gluon.p3());
     const double plusQ = quark.E() + axis.dot(quark.p3());

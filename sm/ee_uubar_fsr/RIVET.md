@@ -11,7 +11,7 @@ The script reads the four top-level HepMC files in `output/` and writes one nomi
 
 ## Generator-level first emission
 
-For the one-emission samples, find the unique explicit mother with PDG ID ±2 and two immediate daughters of the same quark flavour and a gluon. Read the daughter momenta at that vertex, before subsequent momentum reshuffling. The status histogram distinguishes a two-parton Born event (0), a resolved three-parton event (1) and other or ambiguous records (2). Each distribution is divided by the sum of event weights, including no-emission events. In a full shower, ancestry alone need not encode a global ordering between the two quark lines, so these plots use the dedicated one-emission runs.
+Trace the two Born flavour lines through single-particle copies. Select the first quark-to-quark-gluon vertex if exactly one Born line branches. Read the daughter momenta at that vertex, before subsequent momentum reshuffling. The status histogram distinguishes a two-parton Born event (0), a resolved emitter line (1) and other or ambiguous records (2). Each distribution is divided by the sum of event weights, including no-emission events. Full showers with two branching Born lines have ambiguous inter-line ordering and enter status 2. First-emission and recoil spectra in full mode therefore describe the single-emitter subset per input event. Inclusive jets and Lund plots use all events.
 
 The first gluon's beam-axis transverse momentum, energy and mother–gluon separation in pseudorapidity and azimuth use the collision CM frame. For these symmetric beams the initial colour dipole is also at rest in this frame. With unit vector **n** along the recorded mother three-momentum, the reported transverse momentum is |**p**g × **n**| and the gluon fraction is p⁺g/(p⁺g + p⁺q), where p⁺ = E + **n**·**p**. These are kinematic definitions reconstructed from the record. The internal Herwig evolution scale would require generator instrumentation.
 
@@ -43,3 +43,10 @@ Rivet 4.1.5 read 1,000 events in each top-level HepMC file at input commit `b4ff
 | Dipole full, mean primary multiplicity per selected AK4 jet | 0.840 | 0.859 | 0.849 |
 
 Integrating the AK4 plane over 0 ≤ ln(R/ΔR) < 8 and 0 ≤ ln(kT/GeV) < 4.5 gives 0.747 versus 0.764 splittings per jet for angular full and 0.756 versus 0.774 for dipole full (uploaded versus earlier setup). These are inclusive cross-checks. Sparse individual 2D bins have limited precision at this sample size.
+
+
+## Recoil and comparison panels
+
+The opposite Born quark defines the pre-shower recoil parton. At Born level its AK4 jet has the same momentum. Follow the same-flavour line to the final quark and identify its AK4 jet by constituent identity. Plot the final quark and jet transverse momenta and their pseudorapidity–azimuth displacements from the Born spectator. In full mode the displacement includes subsequent evolution. In the uploaded files the recoil was resolved for 984 angular and 985 dipole one-emission events, and 225 angular and 424 dipole full-shower events out of 1,000 per sample.
+
+The PDF shows one-emission, full-shower, and combined comparisons in that order. Each lower panel divides dipole by angular within the same shower mode. Dashed lines denote one emission and solid lines denote full showers. Undefined ratios are blank. Lund ratio maps use a common colour range from 0 to 2 with saturation above 2.
