@@ -36,3 +36,8 @@ set /Herwig/Analysis/Basics:CheckQuark No
 read snippets/HepMC.in
 set /Herwig/Generators/EventGenerator:NumberOfEvents 1000
 set /Herwig/Analysis/HepMC:PrintEvent 1000
+
+set /Herwig/Analysis/HepMC:Format GenEventHepMC3
+
+# The fixed Born LHE has massless u and ubar.
+insert /Herwig/DipoleShower/DipoleShowerHandler:OffShellInShower 0 2
