@@ -25,7 +25,7 @@ SAMPLES = {
 DR = [0, .02, .05, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1]
 KT = [0, .5, 1, 2, 3, 5, 10, 15, 20, 30, 50]
 Z = [0, .05, .1, .2, .3, .4, .5]
-ANGLE = r"$\ln(R/\Delta R)$"
+ANGLE = r"$\Delta R$"
 LOGKT = r"$\ln(k_t/\mathrm{GeV})$"
 
 
@@ -54,7 +54,7 @@ def bin_density(b, volume):
 def comparisons(data):
     for mode in ("one", "full"):
         for top, base, label, colour in [
-            ("dipole", "angular", "Dip./Ang.", "#54416d"),
+            ("angular", "dipole", "Ang./Dip.", "#54416d"),
             ("pythia", "dipole", "Pythia/Dip.", "#148059"),
         ]:
             num, den = top + "_" + mode, base + "_" + mode
@@ -98,6 +98,12 @@ def rebin_density(hist, factor):
     return new_edges, rebinned, new_widths
 
 
+def angular_bins(log_edges, radius):
+    dr_edges = radius * np.exp(-log_edges[::-1])
+    jacobian = np.diff(log_edges)[::-1] / np.diff(dr_edges)
+    return dr_edges, jacobian
+
+
 def overlays(pdf, data, heading, panels, ylabel):
     cols = min(3, len(panels))
     rows = (len(panels) + cols - 1) // cols
@@ -112,6 +118,18 @@ def overlays(pdf, data, heading, panels, ylabel):
             h = data[sample][key]
             factor = REBIN.get(key, 1)
             sample_edges, density, widths = rebin_density(h, factor)
+            if "_lnangle_kt" in key or key in ("fig9_2", "fig9_3"):
+                radius = 1.0 if key.startswith("ak10") else 0.4
+                sample_edges, jacobian = angular_bins(sample_edges, radius)
+                density = density[::-1] * jacobian
+                widths = np.diff(sample_edges)
+            if "_dr_z" in key:
+                # Older YODAs stop at the jet radius; keep unmeasured bins blank.
+                upper = 2.0 if key.startswith("ak10") else 1.0
+                nbins = 80 if key.startswith("ak10") else 100
+                sample_edges = np.linspace(0, upper, nbins + 1)
+                density = np.pad(density, (0, nbins - len(density)), constant_values=np.nan)
+                widths = np.diff(sample_edges)
             edges = sample_edges
             densities[sample] = density
             ax.stairs(density, sample_edges, color=colour, linestyle=style, label=label)
@@ -126,8 +144,14 @@ def overlays(pdf, data, heading, panels, ylabel):
         ax.legend(frameon=False, fontsize=7)
         rx.legend(frameon=False, fontsize=6, loc="upper right", ncol=2)
         rx.axhline(1,color="gray",lw=.7)
-        rx.set(xlabel=xlabel,ylabel="Ratio", ylim=RATIO_RANGE)
-        ax.set(ylabel=ylabel, title=title, xlim=panel_range(key, edges), ylim=(0, None))
+        rx.set(xlabel=xlabel,ylabel="Ratio", ylim=(0, 4) if key == "ak4_pt" else RATIO_RANGE)
+        ax.set(ylabel=ylabel, title=title, xlim=panel_range(key, edges))
+        if key.startswith(("recoil_parton_", "recoil_jet_")):
+            ax.set_yscale("log")
+        else:
+            ax.set_ylim(bottom=0)
+        if key in ("fig9_2", "fig9_3"):
+            ax.set_ylabel(r"Density per jet per $\Delta R$ per $\ln k_t$")
     for ax in axes[len(panels):]+ratios[len(panels):]:
         ax.set_visible(False)
     fig.suptitle(heading)
@@ -145,6 +169,10 @@ def panel_range(key, edges):
         "recoil_jet_dr": (0, 3), "ak4_pt": (0, 105),
         "ak4_eta": (-3, 3),
     }
+    if "_z_dr" in key:
+        return (0, 1)
+    if "_dr_z" in key or "_lnangle_kt" in key or key in ("fig9_2", "fig9_3"):
+        return (0, 2 if key.startswith("ak10") else 1)
     return ranges.get(key, (edges[0], edges[-1]))
 
 
@@ -164,7 +192,9 @@ def plane_page(pdf, data, tag, radius):
         density = [[bin_density(h.binAt(xx, yy), dx*dy)
                     for xx, dx in zip((x[1:]+x[:-1])/2, np.diff(x))]
                    for yy, dy in zip((y[1:]+y[:-1])/2, np.diff(y))]
-        maps[sample] = np.array(density)
+        dr_edges, jacobian = angular_bins(x, radius)
+        maps[sample] = np.array(density)[:, ::-1] * jacobian
+    x = dr_edges
     positives = np.concatenate([m[m > 0] for m in maps.values()])
     norm = LogNorm(positives.min(), max(positives.max(), positives.min()*1.01)) if positives.size else None
     from matplotlib.colors import TwoSlopeNorm
@@ -178,8 +208,8 @@ def plane_page(pdf, data, tag, radius):
             im = ax.pcolormesh(x, y, np.ma.masked_less_equal(maps[sample], 0),
                                rasterized=True, norm=norm, cmap="viridis")
             ax.legend(handles=[Patch(color="teal", label=label)], fontsize=8)
-            ax.set(xlabel=ANGLE, ylabel=LOGKT, title=label, xlim=(0, 8), ylim=(0, 4.5))
-        fig.colorbar(im, ax=axes, label=r"$1/N_{\rm jet}\;d^2N/(dx\,dy)$")
+            ax.set(xlabel=ANGLE, ylabel=LOGKT, title=label, xlim=(0, 2 if radius == 1 else 1), ylim=(0, 4.5))
+        fig.colorbar(im, ax=axes, label=r"$1/N_{\rm jet}\;d^2N/(d\Delta R\,d\ln k_t)$")
         pairs = list(comparisons(group))
         lower = grid[2*row+1, :].subgridspec(1, len(pairs))
         for col, (num, den, label, colour) in enumerate(pairs):
@@ -189,7 +219,7 @@ def plane_page(pdf, data, tag, radius):
             r[denominator_counts < MIN_RATIO_DENOMINATOR] = np.nan
             im = ax.pcolormesh(x, y, np.ma.masked_invalid(r), cmap="coolwarm",
                                norm=TwoSlopeNorm(vmin=0, vcenter=1, vmax=2), rasterized=True)
-            ax.set(xlabel=ANGLE, ylabel=LOGKT, title=label, xlim=(0, 8), ylim=(0, 4.5))
+            ax.set(xlabel=ANGLE, ylabel=LOGKT, title=label, xlim=(0, 2 if radius == 1 else 1), ylim=(0, 4.5))
             ax.legend(handles=[Patch(color=colour, label=label)], fontsize=8)
             fig.colorbar(im, ax=ax, extend="max")
     fig.suptitle(f"Primary Lund plane · parton jets · R = {radius:g}")
@@ -224,7 +254,7 @@ def main():
             overlays(pdf, data, "First accepted emission · generator vertex", [
                 ("first_g_pt", "Gluon transverse momentum", r"$p_{T,g}$ [GeV]"),
                 ("first_g_energy", "Gluon energy", r"$E_g$ [GeV]"),
-                ("first_mother_g_dr", "Mother–gluon separation", r"$\Delta R_{\eta\phi}(q_{\rm before},g)$"),
+                ("first_mother_g_dr", "Mother–gluon separation", r"$\Delta R(q_{\rm before},g)$"),
                 ("first_z_g", "Gluon light-cone fraction", r"$z_g$"),
                 ("first_kt", "Gluon transverse to emitter", r"$k_{\perp,g}$ [GeV]"),
                 ("first_status", "0: Born   1: resolved   2: ambiguous", "Vertex classification"),

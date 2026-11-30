@@ -51,7 +51,7 @@ public:
       for (size_t i = 0; i+1 < ktEdges.size(); ++i)
         book(s.horizontal[i], p+"lnangle_kt"+to_str(i), 36, -1., 8.);
       for (size_t i = 0; i+1 < zEdges.size(); ++i)
-        book(s.angle[i], p+"dr_z"+to_str(i), 40, 0., s.radius);
+        book(s.angle[i], p+"dr_z"+to_str(i), s.radius == 0.4 ? 100 : 80, 0., s.radius == 0.4 ? 1. : 2.);
     }
   }
 
