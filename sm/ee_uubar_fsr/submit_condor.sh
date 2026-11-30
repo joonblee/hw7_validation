@@ -25,6 +25,9 @@ if [[ -n ${FSR_HERWIG_RESULTS:-} ]]; then
   done
   samples=(pythia_one pythia_full)
 fi
+plots=${FSR_PLOTS_DIR:-$src/plots}
+mkdir -p "$plots"
+plots=$(cd "$plots" && pwd)
 mkdir "$campaign"
 cd "$campaign"
 mkdir -p source logs work plugin results
@@ -36,7 +39,7 @@ cat > worker.sub <<SUB
 universe = vanilla
 executable = $PWD/source/condor_worker.sh
 arguments = \$(stage) \$(sample) \$(chunk)
-environment = "FSR_ACTIVATE=$activate"
+environment = "FSR_ACTIVATE=$activate FSR_PLOTS_DIR=$plots"
 # Both hosts mount /data6. Use Condor transfer for stdout/stderr only.
 should_transfer_files = YES
 transfer_executable = False

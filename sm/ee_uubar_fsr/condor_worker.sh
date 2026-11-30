@@ -58,7 +58,7 @@ case "$stage" in
       check_count "$file" 100000
       ln -s "$file" .
     done
-    "$src/plot_rivet.sh" .
+    env -u FSR_ACTIVATE "$src/plot_rivet.sh" .
     mv shower_comparison.pdf "$campaign/results/";;
   *) exit 2;;
 esac

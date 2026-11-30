@@ -104,10 +104,21 @@ def rebin_density(hist, factor):
     return new_edges, rebinned, new_widths
 
 
+def has_entries(hist):
+    _, density, _ = rebin_density(hist, 1)
+    return np.any(np.isfinite(density) & (density != 0))
+
+
 def angular_bins(log_edges, radius):
     dr_edges = radius * np.exp(-log_edges[::-1])
     jacobian = np.diff(log_edges)[::-1] / np.diff(dr_edges)
     return dr_edges, jacobian
+
+
+def occupied_upper_edge(edges, values, nominal_radius):
+    occupied = np.flatnonzero(np.any(np.isfinite(values) & (values != 0), axis=0))
+    last_edge = edges[occupied[-1] + 1] if occupied.size else edges[0]
+    return min(edges[-1], max(nominal_radius, last_edge))
 
 
 def overlays(pdf, data, heading, panels, ylabel):
@@ -119,8 +130,8 @@ def overlays(pdf, data, heading, panels, ylabel):
     ratios = list(grid[1::2].flat)
     for ax, rx, (key, title, xlabel) in zip(axes, ratios, panels):
         densities = {}
+        edges = None
         for sample in data:
-            label, colour, style = SAMPLES[sample]
             h = data[sample][key]
             factor = REBIN.get(key, 1)
             sample_edges, density, widths = rebin_density(h, factor)
@@ -129,16 +140,24 @@ def overlays(pdf, data, heading, panels, ylabel):
                 sample_edges, jacobian = angular_bins(sample_edges, radius)
                 density = density[::-1] * jacobian
                 widths = np.diff(sample_edges)
-            if "_dr_z" in key:
-                # Older YODAs stop at the jet radius; keep unmeasured bins blank.
-                upper = 3.2
-                nbins = 128 if key.startswith("ak10") else 320
-                sample_edges = np.linspace(0, upper, nbins + 1)
-                density = np.pad(density, (0, nbins - len(density)), constant_values=np.nan)
-                widths = np.diff(sample_edges)
+            if edges is not None and not np.array_equal(edges, sample_edges):
+                raise ValueError(f"Mixed histogram binning for {key}: refill with the same Rivet plugin")
             edges = sample_edges
             densities[sample] = density
-            ax.stairs(density, sample_edges, color=colour, linestyle=style, label=label)
+        positive = np.concatenate([d[np.isfinite(d) & (d > 0)] for d in densities.values()])
+        log_y = positive.size and (
+            key.startswith(("recoil_parton_", "recoil_jet_")) or
+            positive.max() >= 100 * positive.min()
+        )
+        if log_y:
+            ax.set_yscale("log")
+        else:
+            ax.set_ylim(bottom=0)
+        for sample, density in densities.items():
+            label, colour, style = SAMPLES[sample]
+            shown = np.where(density > 0, density, np.nan) if log_y else density
+            ax.stairs(shown, edges, color=colour, linestyle=style, label=label,
+                      baseline=None if log_y else 0)
         rx.sharex(ax)
         ax.tick_params(labelbottom=False)
         for num, den, label, colour in comparisons(data):
@@ -151,11 +170,8 @@ def overlays(pdf, data, heading, panels, ylabel):
         rx.legend(frameon=False, fontsize=6, loc="upper right", ncol=2)
         rx.axhline(1,color="gray",lw=.7)
         rx.set(xlabel=xlabel,ylabel="Ratio", ylim=(0, 4) if key == "ak4_pt" else RATIO_RANGE)
-        ax.set(ylabel=ylabel, title=title, xlim=panel_range(key, edges))
-        if key.startswith(("recoil_parton_", "recoil_jet_")):
-            ax.set_yscale("log")
-        else:
-            ax.set_ylim(bottom=0)
+        ax.set(ylabel=ylabel, title=title,
+               xlim=panel_range(key, edges, list(densities.values())))
         if key in ("fig9_2", "fig9_3"):
             ax.set_ylabel(r"Density per jet per $\Delta R$ per $\ln k_t$")
     for ax in axes[len(panels):]+ratios[len(panels):]:
@@ -165,21 +181,13 @@ def overlays(pdf, data, heading, panels, ylabel):
     plt.close(fig)
 
 
-def panel_range(key, edges):
-    ranges = {
-        "first_g_pt": (0, 80), "first_g_energy": (0, 80),
-        "first_mother_g_dr": (0, 4), "first_z_g": (0, 1),
-        "first_kt": (0, 60), "first_status": (-0.5, 2.5),
-        "recoil_before_pt": (0, 105), "recoil_parton_pt": (0, 105),
-        "recoil_jet_pt": (0, 105), "recoil_parton_dr": (0, 5),
-        "recoil_jet_dr": (0, 5), "ak4_pt": (0, 105),
-        "ak4_eta": (-3, 3),
-    }
+def panel_range(key, edges, densities):
     if "_z_dr" in key:
         return (0, 0.5)
     if "_dr_z" in key or "_lnangle_kt" in key or key in ("fig9_2", "fig9_3"):
-        return (0, 3.2)
-    return ranges.get(key, (edges[0], edges[-1]))
+        radius = 1.0 if key.startswith("ak10") else 0.4
+        return (0, occupied_upper_edge(edges, np.asarray(densities), radius))
+    return (edges[0], edges[-1])
 
 
 def ratio(d, a):
@@ -201,6 +209,8 @@ def plane_page(pdf, data, tag, radius):
         dr_edges, jacobian = angular_bins(x, radius)
         maps[sample] = np.array(density)[:, ::-1] * jacobian
     x = dr_edges
+    angular_support = np.concatenate(list(maps.values()), axis=0)
+    xlim = (0, occupied_upper_edge(x, angular_support, radius))
     positives = np.concatenate([m[m > 0] for m in maps.values()])
     norm = LogNorm(positives.min(), max(positives.max(), positives.min()*1.01)) if positives.size else None
     from matplotlib.colors import TwoSlopeNorm
@@ -214,7 +224,7 @@ def plane_page(pdf, data, tag, radius):
             im = ax.pcolormesh(x, y, np.ma.masked_less_equal(maps[sample], 0),
                                rasterized=True, norm=norm, cmap="viridis")
             ax.legend(handles=[Patch(color="teal", label=label)], fontsize=8)
-            ax.set(xlabel=ANGLE, ylabel=LOGKT, title=label, xlim=(0, 3.2), ylim=(0, 4.5))
+            ax.set(xlabel=ANGLE, ylabel=LOGKT, title=label, xlim=xlim, ylim=(y[0], y[-1]))
         fig.colorbar(im, ax=axes, label=r"$1/N_{\rm jet}\;d^2N/(d\Delta R\,d\ln k_t)$")
         pairs = list(comparisons(group))
         lower = grid[2*row+1, :].subgridspec(1, len(pairs))
@@ -225,7 +235,7 @@ def plane_page(pdf, data, tag, radius):
             r[denominator_counts < MIN_RATIO_DENOMINATOR] = np.nan
             im = ax.pcolormesh(x, y, np.ma.masked_invalid(r), cmap="coolwarm",
                                norm=TwoSlopeNorm(vmin=0, vcenter=1, vmax=2), rasterized=True)
-            ax.set(xlabel=ANGLE, ylabel=LOGKT, title=label, xlim=(0, 3.2), ylim=(0, 4.5))
+            ax.set(xlabel=ANGLE, ylabel=LOGKT, title=label, xlim=xlim, ylim=(y[0], y[-1]))
             ax.legend(handles=[Patch(color=colour, label=label)], fontsize=8)
             fig.colorbar(im, ax=ax, extend="max")
     fig.suptitle(f"Primary Lund plane · parton jets · R = {radius:g}")
@@ -235,7 +245,7 @@ def plane_page(pdf, data, tag, radius):
 
 def publish_pdf(source):
     plots = Path(os.environ.get("FSR_PLOTS_DIR",
-        "/data6/Users/joonblee/hw_singularity/hw7_validation/sm/ee_uubar_fsr/plots"))
+        Path(__file__).resolve().parent / "plots"))
     plots.mkdir(parents=True, exist_ok=True)
     target = plots / source.name
     if source.resolve() != target.resolve():
@@ -299,9 +309,15 @@ def main():
                     ("lnangle_kt", KT, r"k_t/\mathrm{GeV}", ANGLE),
                     ("dr_z", Z, "z", r"$\Delta R$"),
                 ]:
-                    panels = [(f"{tag}_{suffix}{i}", f"${lo:g} \\leq {var} < {hi:g}$", xlabel)
-                              for i,(lo,hi) in enumerate(zip(bounds,bounds[1:]))
-                              if all(f"{tag}_{suffix}{i}" in sample for sample in data.values())]
+                    panels = []
+                    for i, (lo, hi) in enumerate(zip(bounds, bounds[1:])):
+                        key = f"{tag}_{suffix}{i}"
+                        if not all(key in sample for sample in all_data.values()):
+                            continue
+                        if suffix in ("lnkt_dr", "z_dr") and lo >= radius:
+                            if not any(has_entries(sample[key]) for sample in all_data.values()):
+                                continue
+                        panels.append((key, rf"${lo:g} \leq {var} < {hi:g}$", xlabel))
                     for start in range(0, len(panels), 9):
                         overlays(pdf, data, f"Primary Lund slices · R = {radius:g}",
                                  panels[start:start+9], "Splitting density per jet")

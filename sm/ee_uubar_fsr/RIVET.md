@@ -50,7 +50,7 @@ Recluster each jet's constituents into one Cambridge/Aachen tree with four-vecto
 | Fixed slice coordinate | Bin edges | Plotted coordinate |
 | --- | --- | --- |
 | ΔR | 0, .02, .05, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1, 1.2, 1.6, 2, 2.4, 2.8, 3.2 | ln(kT/GeV) and z |
-| kT [GeV] | 0, .5, 1, 2, 3, 5, 10, 15, 20, 30, 50 | ln(R/ΔR) |
+| kT [GeV] | 0, .5, 1, 2, 3, 5, 10, 15, 20, 30, 50 | ΔR |
 | z | 0, .05, .1, .2, .3, .4, .5 | ΔR |
 
 Each of these slice plots is integrated over the stated interval and differential in the plotted coordinate, per selected jet. Upper edges are exclusive. The softer-branch fraction has physical support up to 0.5. The dedicated Fig. 9 page additionally divides each slice by its finite logarithmic width, giving the average two-dimensional density. It uses the CMS slice boundaries and definitions for this 200 GeV parton-level benchmark. The CMS data use charged tracks in high-pT jets from pp collisions. [CMS primary Lund jet plane, Eq. (1) and Fig. 9](https://arxiv.org/abs/2312.16343)
@@ -74,6 +74,8 @@ Integrating the AK4 plane over 0 ≤ ln(R/ΔR) < 8 and 0 ≤ ln(kT/GeV) < 4.5 gi
 ## Recoil and comparison panels
 
 The opposite Born quark defines the pre-shower recoil parton. At Born level its AK4 jet has the same momentum. Follow the same-flavour line to the final quark and identify its AK4 jet by constituent identity. Plot the final quark and jet transverse momenta and their pseudorapidity–azimuth displacements from the Born spectator. In full mode the displacement includes subsequent evolution. In the uploaded files the recoil was resolved for 984 angular and 985 dipole one-emission events, and 225 angular and 424 dipole full-shower events out of 1,000 per sample.
+
+The Lund angular axes extend to the jet radius or to the last populated bin if the C/A declustering reaches farther. Lund angular slices outside the jet radius appear when they have entries. One-dimensional densities spanning at least two decades use log y, and the ratio panels use linear scales.
 
 The PDF shows one-emission, full-shower, and combined comparisons in that order. The lower panels show Herwig angular / Herwig dipole and, when available, Pythia / Herwig dipole within the same shower mode. Dashed lines denote one emission and solid lines denote full showers. Undefined ratios are blank. Lund ratio maps use a common colour range from 0 to 2 with saturation above 2.
 
@@ -101,4 +103,4 @@ All worker stages, including Herwig and Pythia shower generation, are eligible o
 
 Each of 100 chunks (000–099) contains one 1,000-event HepMC per shower configuration. Herwig seed = 41001 + 4 × chunk + configuration index, with indices 0–3 in the order angular_one, dipole_one, angular_full, dipole_full. Pythia uses 42001 + 2 × chunk for one emission and 42002 + 2 × chunk for the full shower. Retries reproduce their original seed. The Pythia executable is compiled once per campaign before its shower jobs. A Rivet job follows each shower job and reuses the plugin built once for the campaign. Each model's merge job uses `rivet-merge -e` on its 100 YODAs, then reruns the analysis finalisation on pooled raw counters and histograms. Event counts are checked at the HepMC, YODA and merged-YODA stages.
 
-The campaign retains `hepmc/NNN/MODE.hepmc`, `yoda/NNN/MODE.yoda`, six 100,000-event YODAs under `results/`, the final `results/shower_comparison.pdf` and Condor logs under `logs/`. To redraw from a completed campaign, run `./plot_rivet.sh /path/to/campaign/results`.
+The campaign retains `hepmc/NNN/MODE.hepmc`, `yoda/NNN/MODE.yoda`, six 100,000-event YODAs under `results/`, the final `results/shower_comparison.pdf` and Condor logs under `logs/`. To redraw from a completed campaign, run `./plot_rivet.sh /path/to/campaign/results`. Both rendering paths also copy the PDF to `sm/ee_uubar_fsr/plots/` by default. Set `FSR_PLOTS_DIR` to override that destination.
