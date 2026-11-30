@@ -1,0 +1,5 @@
+read common.in
+set /Herwig/EventHandlers/BornHandler:CascadeHandler /Herwig/Shower/ShowerHandler
+set /Herwig/Shower/ShowerHandler:LimitEmissions NoLimit
+set /Herwig/Analysis/HepMC:Filename angular_full.hepmc
+saverun angular_full /Herwig/Generators/EventGenerator

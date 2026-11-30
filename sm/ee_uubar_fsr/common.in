@@ -1,0 +1,38 @@
+# Fixed 100 + 100 GeV e+e- Born event, supplied by the LHE reader.
+read snippets/EECollider.in
+set /Herwig/EventHandlers/Luminosity:Energy 200*GeV
+
+library LesHouches.so
+cd /Herwig/EventHandlers
+create ThePEG::LesHouchesFileReader BornReader
+create ThePEG::Cuts /Herwig/Cuts/NoCuts
+set BornReader:Cuts /Herwig/Cuts/NoCuts
+set BornReader:FileName born.lhe
+# Reuse the single event at EOF. The generator RNG continues between showers.
+set BornReader:AllowedToReOpen Yes
+set BornReader:InitPDFs 0
+set BornReader:PDFA /Herwig/Partons/LeptonPDF
+set BornReader:PDFB /Herwig/Partons/LeptonPDF
+set BornReader:MomentumTreatment RescaleEnergy
+
+create ThePEG::LesHouchesEventHandler BornHandler
+insert BornHandler:LesHouchesReaders 0 BornReader
+set BornHandler:PartonExtractor /Herwig/Partons/EEExtractor
+set BornHandler:WeightOption VarNegWeight
+set BornHandler:HadronizationHandler NULL
+set BornHandler:DecayHandler NULL
+set /Herwig/Generators/EventGenerator:EventHandler BornHandler
+
+# EECollider disables MPI for both handlers. Enable only final-state QCD.
+set /Herwig/Shower/ShowerHandler:DoISR No
+set /Herwig/Shower/ShowerHandler:DoFSR Yes
+set /Herwig/DipoleShower/DipoleShowerHandler:DoISR No
+set /Herwig/DipoleShower/DipoleShowerHandler:DoFSR Yes
+set /Herwig/Shower/ShowerHandler:Interactions QCD
+set /Herwig/Shower/ShowerHandler:HardEmission None
+set /Herwig/DipoleShower/DipoleShowerHandler:PowhegDecayEmission No
+set /Herwig/Analysis/Basics:CheckQuark No
+
+read snippets/HepMC.in
+set /Herwig/Generators/EventGenerator:NumberOfEvents 1000
+set /Herwig/Analysis/HepMC:PrintEvent 1000
