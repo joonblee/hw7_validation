@@ -26,6 +26,7 @@ DR = [0, .02, .05, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1, 1.2, 1.6, 2, 2.4, 2.8,
 KT = [0, .5, 1, 2, 3, 5, 10, 15, 20, 30, 50]
 Z = [0, .05, .1, .2, .3, .4, .5]
 ANGLE = r"$\Delta R$"
+LOGANGLE = r"$\ln(R/\Delta R)$"
 LOGKT = r"$\ln(k_t/\mathrm{GeV})$"
 
 
@@ -144,15 +145,23 @@ def overlays(pdf, data, heading, panels, ylabel):
                 raise ValueError(f"Mixed histogram binning for {key}: refill with the same Rivet plugin")
             edges = sample_edges
             densities[sample] = density
-        positive = np.concatenate([d[np.isfinite(d) & (d > 0)] for d in densities.values()])
+        finite = np.concatenate([d[np.isfinite(d)] for d in densities.values()])
+        positive = finite[finite > 0]
         log_y = positive.size and (
             key.startswith(("recoil_parton_", "recoil_jet_")) or
             positive.max() >= 100 * positive.min()
         )
         if log_y:
             ax.set_yscale("log")
+            headroom = max(1.2, (positive.max() / positive.min())**0.08)
+            ax.set_ylim(positive.min() / 1.15, positive.max() * headroom)
+        elif finite.size and np.any(finite != 0):
+            ymin = min(0, finite.min())
+            ymax = max(0, finite.max())
+            margin = 0.12 * (ymax - ymin)
+            ax.set_ylim(ymin - margin if ymin < 0 else 0, ymax + margin)
         else:
-            ax.set_ylim(bottom=0)
+            ax.set_ylim(0, 1)
         for sample, density in densities.items():
             label, colour, style = SAMPLES[sample]
             shown = np.where(density > 0, density, np.nan) if log_y else density
@@ -160,16 +169,21 @@ def overlays(pdf, data, heading, panels, ylabel):
                       baseline=None if log_y else 0)
         rx.sharex(ax)
         ax.tick_params(labelbottom=False)
+        ratio_min, ratio_max = (0, 4) if key == "ak4_pt" else RATIO_RANGE
         for num, den, label, colour in comparisons(data):
             values = ratio(densities[num], densities[den])
             denominator_counts = densities[den] * widths * data[den]["_n_events"]
             values[denominator_counts < MIN_RATIO_DENOMINATOR] = np.nan
+            valid = values[np.isfinite(values)]
+            if valid.size:
+                ratio_min = min(ratio_min, 1.1 * valid.min())
+                ratio_max = max(ratio_max, 1.1 * valid.max())
             rx.stairs(values, edges, linestyle=SAMPLES[num][2],
                       color=colour, baseline=None, label=label)
         ax.legend(frameon=False, fontsize=7)
         rx.legend(frameon=False, fontsize=6, loc="upper right", ncol=2)
         rx.axhline(1,color="gray",lw=.7)
-        rx.set(xlabel=xlabel,ylabel="Ratio", ylim=(0, 4) if key == "ak4_pt" else RATIO_RANGE)
+        rx.set(xlabel=xlabel,ylabel="Ratio", ylim=(ratio_min, ratio_max))
         ax.set(ylabel=ylabel, title=title,
                xlim=panel_range(key, edges, list(densities.values())))
         if key in ("fig9_2", "fig9_3"):
@@ -206,11 +220,8 @@ def plane_page(pdf, data, tag, radius):
         density = [[bin_density(h.binAt(xx, yy), dx*dy)
                     for xx, dx in zip((x[1:]+x[:-1])/2, np.diff(x))]
                    for yy, dy in zip((y[1:]+y[:-1])/2, np.diff(y))]
-        dr_edges, jacobian = angular_bins(x, radius)
-        maps[sample] = np.array(density)[:, ::-1] * jacobian
-    x = dr_edges
-    angular_support = np.concatenate(list(maps.values()), axis=0)
-    xlim = (0, occupied_upper_edge(x, angular_support, radius))
+        maps[sample] = np.asarray(density)
+    xlim = (x[0], x[-1])
     positives = np.concatenate([m[m > 0] for m in maps.values()])
     norm = LogNorm(positives.min(), max(positives.max(), positives.min()*1.01)) if positives.size else None
     from matplotlib.colors import TwoSlopeNorm
@@ -224,8 +235,8 @@ def plane_page(pdf, data, tag, radius):
             im = ax.pcolormesh(x, y, np.ma.masked_less_equal(maps[sample], 0),
                                rasterized=True, norm=norm, cmap="viridis")
             ax.legend(handles=[Patch(color="teal", label=label)], fontsize=8)
-            ax.set(xlabel=ANGLE, ylabel=LOGKT, title=label, xlim=xlim, ylim=(y[0], y[-1]))
-        fig.colorbar(im, ax=axes, label=r"$1/N_{\rm jet}\;d^2N/(d\Delta R\,d\ln k_t)$")
+            ax.set(xlabel=LOGANGLE, ylabel=LOGKT, title=label, xlim=xlim, ylim=(y[0], y[-1]))
+        fig.colorbar(im, ax=axes, label=r"$1/N_{\rm jet}\;d^2N/[d\ln(R/\Delta R)\,d\ln(k_t/\mathrm{GeV})]$")
         pairs = list(comparisons(group))
         lower = grid[2*row+1, :].subgridspec(1, len(pairs))
         for col, (num, den, label, colour) in enumerate(pairs):
@@ -235,7 +246,7 @@ def plane_page(pdf, data, tag, radius):
             r[denominator_counts < MIN_RATIO_DENOMINATOR] = np.nan
             im = ax.pcolormesh(x, y, np.ma.masked_invalid(r), cmap="coolwarm",
                                norm=TwoSlopeNorm(vmin=0, vcenter=1, vmax=2), rasterized=True)
-            ax.set(xlabel=ANGLE, ylabel=LOGKT, title=label, xlim=xlim, ylim=(y[0], y[-1]))
+            ax.set(xlabel=LOGANGLE, ylabel=LOGKT, title=label, xlim=xlim, ylim=(y[0], y[-1]))
             ax.legend(handles=[Patch(color=colour, label=label)], fontsize=8)
             fig.colorbar(im, ax=ax, extend="max")
     fig.suptitle(f"Primary Lund plane · parton jets · R = {radius:g}")
