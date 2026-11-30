@@ -25,7 +25,7 @@ public:
     }
     for (size_t i = 0; i < fig9.size(); ++i) {
       if (i < 2) book(fig9[i], "fig9_"+to_str(i), 42, -6., 4.5);
-      else book(fig9[i], "fig9_"+to_str(i), 36, -1., 8.);
+      else book(fig9[i], "fig9_"+to_str(i), 41, -2.25, 8.);
     }
     book(_rp,"recoil_parton_pt",51,0.,102.);
     book(_rj,"recoil_jet_pt",51,0.,102.);
@@ -37,21 +37,21 @@ public:
     for (auto& s : _planes) {
       const string p = s.radius == 0.4 ? "ak4_" : "ak10_";
       book(s.jets, "TMP/" + p + "jets");
-      book(s.plane, p + "plane", 36, -1., 8., 42, -6., 4.5);
+      book(s.plane, p + "plane", 41, -2.25, 8., 42, -6., 4.5);
       book(s.mult, p + "nprimary", 22, -0.5, 21.5);
-      const size_t ndr = std::lower_bound(drEdges.begin(),drEdges.end(),s.radius) - drEdges.begin();
+      const size_t ndr = drEdges.size()-1;
       s.vertical.resize(ndr);
       s.zSlice.resize(ndr);
       s.horizontal.resize(ktEdges.size()-1);
       s.angle.resize(zEdges.size()-1);
       for (size_t i = 0; i < ndr; ++i) {
         book(s.vertical[i], p+"lnkt_dr"+to_str(i), 42, -6., 4.5);
-        book(s.zSlice[i], p+"z_dr"+to_str(i), 25, 0., 0.5000001);
+        book(s.zSlice[i], p+"z_dr"+to_str(i), 50, 0., 1.);
       }
       for (size_t i = 0; i+1 < ktEdges.size(); ++i)
-        book(s.horizontal[i], p+"lnangle_kt"+to_str(i), 36, -1., 8.);
+        book(s.horizontal[i], p+"lnangle_kt"+to_str(i), 41, -2.25, 8.);
       for (size_t i = 0; i+1 < zEdges.size(); ++i)
-        book(s.angle[i], p+"dr_z"+to_str(i), s.radius == 0.4 ? 100 : 80, 0., s.radius == 0.4 ? 1. : 2.);
+        book(s.angle[i], p+"dr_z"+to_str(i), s.radius == 0.4 ? 320 : 128, 0., 3.2);
     }
   }
 
@@ -107,9 +107,9 @@ private:
     vector<Histo1DPtr> vertical, zSlice, horizontal, angle;
   };
   std::array<Plane,2> _planes = {{Plane(0.4),Plane(1.0)}};
-  const vector<double> drEdges = {0,.02,.05,.1,.2,.3,.4,.5,.6,.7,.8,.9,1};
+  const vector<double> drEdges = {0,.02,.05,.1,.2,.3,.4,.5,.6,.7,.8,.9,1,1.2,1.6,2.,2.4,2.8,3.2};
   const vector<double> ktEdges = {0,.5,1,2,3,5,10,15,20,30,50};
-  const vector<double> zEdges = {0,.05,.1,.2,.3,.4,.5};
+  const vector<double> zEdges = {0,.05,.1,.2,.3,.4,.5,.6,.7,.8,.9,1.};
   Histo1DPtr _status,_pt,_energy,_dr,_z,_kt,_jetpt,_jeteta;
   Histo1DPtr _rp,_rj,_dp,_dj,_before;
   std::array<Histo1DPtr,4> fig9;

@@ -22,9 +22,9 @@ SAMPLES = {
     "dipole_full": ("Dipole · full", "#c35222", "-"),
     "pythia_full": ("Pythia · full", "#148059", "-"),
 }
-DR = [0, .02, .05, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1]
+DR = [0, .02, .05, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1, 1.2, 1.6, 2, 2.4, 2.8, 3.2]
 KT = [0, .5, 1, 2, 3, 5, 10, 15, 20, 30, 50]
-Z = [0, .05, .1, .2, .3, .4, .5]
+Z = [0, .05, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1]
 ANGLE = r"$\Delta R$"
 LOGKT = r"$\ln(k_t/\mathrm{GeV})$"
 
@@ -43,6 +43,11 @@ def load(directory, herwig_only=False):
         data[sample]["_n_events"] = objects["/RAW/_EVTCOUNT"].numEntries()
         if "ak4_plane" not in data[sample]:
             raise ValueError("Missing nominal histograms for " + sample)
+    reference = next(iter(data.values()))
+    for sample in data.values():
+        for key in ("ak4_plane", "ak4_z_dr0"):
+            if not np.array_equal(sample[key].xEdges(), reference[key].xEdges()):
+                raise ValueError("Mixed Lund binning: rerun Rivet for all samples with the same plugin")
     return data
 
 
@@ -125,8 +130,8 @@ def overlays(pdf, data, heading, panels, ylabel):
                 widths = np.diff(sample_edges)
             if "_dr_z" in key:
                 # Older YODAs stop at the jet radius; keep unmeasured bins blank.
-                upper = 2.0 if key.startswith("ak10") else 1.0
-                nbins = 80 if key.startswith("ak10") else 100
+                upper = 3.2
+                nbins = 128 if key.startswith("ak10") else 320
                 sample_edges = np.linspace(0, upper, nbins + 1)
                 density = np.pad(density, (0, nbins - len(density)), constant_values=np.nan)
                 widths = np.diff(sample_edges)
@@ -165,14 +170,14 @@ def panel_range(key, edges):
         "first_mother_g_dr": (0, 4), "first_z_g": (0, 1),
         "first_kt": (0, 60), "first_status": (-0.5, 2.5),
         "recoil_before_pt": (0, 105), "recoil_parton_pt": (0, 105),
-        "recoil_jet_pt": (0, 105), "recoil_parton_dr": (0, 3),
-        "recoil_jet_dr": (0, 3), "ak4_pt": (0, 105),
+        "recoil_jet_pt": (0, 105), "recoil_parton_dr": (0, 5),
+        "recoil_jet_dr": (0, 5), "ak4_pt": (0, 105),
         "ak4_eta": (-3, 3),
     }
     if "_z_dr" in key:
         return (0, 1)
     if "_dr_z" in key or "_lnangle_kt" in key or key in ("fig9_2", "fig9_3"):
-        return (0, 2 if key.startswith("ak10") else 1)
+        return (0, 3.2)
     return ranges.get(key, (edges[0], edges[-1]))
 
 
@@ -208,7 +213,7 @@ def plane_page(pdf, data, tag, radius):
             im = ax.pcolormesh(x, y, np.ma.masked_less_equal(maps[sample], 0),
                                rasterized=True, norm=norm, cmap="viridis")
             ax.legend(handles=[Patch(color="teal", label=label)], fontsize=8)
-            ax.set(xlabel=ANGLE, ylabel=LOGKT, title=label, xlim=(0, 2 if radius == 1 else 1), ylim=(0, 4.5))
+            ax.set(xlabel=ANGLE, ylabel=LOGKT, title=label, xlim=(0, 3.2), ylim=(0, 4.5))
         fig.colorbar(im, ax=axes, label=r"$1/N_{\rm jet}\;d^2N/(d\Delta R\,d\ln k_t)$")
         pairs = list(comparisons(group))
         lower = grid[2*row+1, :].subgridspec(1, len(pairs))
@@ -219,7 +224,7 @@ def plane_page(pdf, data, tag, radius):
             r[denominator_counts < MIN_RATIO_DENOMINATOR] = np.nan
             im = ax.pcolormesh(x, y, np.ma.masked_invalid(r), cmap="coolwarm",
                                norm=TwoSlopeNorm(vmin=0, vcenter=1, vmax=2), rasterized=True)
-            ax.set(xlabel=ANGLE, ylabel=LOGKT, title=label, xlim=(0, 2 if radius == 1 else 1), ylim=(0, 4.5))
+            ax.set(xlabel=ANGLE, ylabel=LOGKT, title=label, xlim=(0, 3.2), ylim=(0, 4.5))
             ax.legend(handles=[Patch(color=colour, label=label)], fontsize=8)
             fig.colorbar(im, ax=ax, extend="max")
     fig.suptitle(f"Primary Lund plane · parton jets · R = {radius:g}")
@@ -282,15 +287,17 @@ def main():
                     (tag+"_nprimary", "Primary multiplicity", "Number of primary splittings"),
                 ], "Fraction of jets")
                 for suffix, bounds, var, xlabel in [
-                    ("lnkt_dr", [d for d in DR if d <= radius], r"\Delta R", LOGKT),
-                    ("z_dr", [d for d in DR if d <= radius], r"\Delta R", r"$z$"),
+                    ("lnkt_dr", DR, r"\Delta R", LOGKT),
+                    ("z_dr", DR, r"\Delta R", r"$z$"),
                     ("lnangle_kt", KT, r"k_t/\mathrm{GeV}", ANGLE),
                     ("dr_z", Z, "z", r"$\Delta R$"),
                 ]:
                     panels = [(f"{tag}_{suffix}{i}", f"${lo:g} \\leq {var} < {hi:g}$", xlabel)
-                              for i,(lo,hi) in enumerate(zip(bounds,bounds[1:]))]
-                    overlays(pdf, data, f"Primary Lund slices · R = {radius:g}", panels,
-                             "Splitting density per jet")
+                              for i,(lo,hi) in enumerate(zip(bounds,bounds[1:]))
+                              if all(f"{tag}_{suffix}{i}" in sample for sample in data.values())]
+                    for start in range(0, len(panels), 9):
+                        overlays(pdf, data, f"Primary Lund slices · R = {radius:g}",
+                                 panels[start:start+9], "Splitting density per jet")
     print(publish_pdf(directory / "shower_comparison.pdf"))
 
 

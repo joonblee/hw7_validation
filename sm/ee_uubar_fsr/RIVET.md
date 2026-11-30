@@ -49,11 +49,11 @@ Recluster each jet's constituents into one Cambridge/Aachen tree with four-vecto
 
 | Fixed slice coordinate | Bin edges | Plotted coordinate |
 | --- | --- | --- |
-| ΔR | 0, .02, .05, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1 (up to R) | ln(kT/GeV) and z |
+| ΔR | 0, .02, .05, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1, 1.2, 1.6, 2, 2.4, 2.8, 3.2 | ln(kT/GeV) and z |
 | kT [GeV] | 0, .5, 1, 2, 3, 5, 10, 15, 20, 30, 50 | ln(R/ΔR) |
-| z | 0, .05, .1, .2, .3, .4, .5 | ΔR |
+| z | 0, .05, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1 | ΔR |
 
-Each of these slice plots is integrated over the stated interval and differential in the plotted coordinate, per selected jet. Upper edges are exclusive except that z = 0.5 belongs to the last z bin. The dedicated Fig. 9 page additionally divides each slice by its finite logarithmic width, giving the average two-dimensional density. It uses the CMS slice boundaries and definitions for this 200 GeV parton-level benchmark. The CMS data use charged tracks in high-pT jets from pp collisions. [CMS primary Lund jet plane, Eq. (1) and Fig. 9](https://arxiv.org/abs/2312.16343)
+Each of these slice plots is integrated over the stated interval and differential in the plotted coordinate, per selected jet. Upper edges are exclusive. The softer-branch fraction has physical support up to 0.5. The dedicated Fig. 9 page additionally divides each slice by its finite logarithmic width, giving the average two-dimensional density. It uses the CMS slice boundaries and definitions for this 200 GeV parton-level benchmark. The CMS data use charged tracks in high-pT jets from pp collisions. [CMS primary Lund jet plane, Eq. (1) and Fig. 9](https://arxiv.org/abs/2312.16343)
 
 ## Cross-check at 200 GeV
 
@@ -84,6 +84,8 @@ From this directory on either tamsa1 or tamsa2, run:
 ```bash
 ./submit_condor.sh
 ```
+
+To refill all six samples with the current Rivet booking from existing chunks, set `FSR_HEPMC_DIRS` to a colon-separated list of campaign `hepmc/` directories when running `./submit_condor.sh`. Each input is linked into the new campaign. The DAG rebuilds the plugin, analyses each chunk, merges the YODAs and plots the results.
 
 To add only the two Pythia samples to four completed 100,000-event Herwig YODAs produced with the same LHE and analysis, point to the previous results directory:
 

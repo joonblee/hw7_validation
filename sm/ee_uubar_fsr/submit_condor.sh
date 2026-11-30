@@ -9,6 +9,13 @@ activate=${FSR_ACTIVATE:-/data6/Users/joonblee/hw_singularity/bin/activate}
 bind=${FSR_BIND:-/data6/Users/joonblee:/data6/Users/joonblee}
 n=$(gzip -dc "$src/unweighted_events.lhe.gz" | awk '/^[[:space:]]*<event([[:space:]>])/{n++} END{print n+0}')
 [[ $n == 1 ]] || { echo "Expected a single LHE event, found $n" >&2; exit 1; }
+# Colon-separated shared hepmc/ directories, searched in order.
+IFS=: read -ra hepmc_dirs <<< "${FSR_HEPMC_DIRS:-}"
+for i in "${!hepmc_dirs[@]}"; do hepmc_dirs[i]=$(cd "${hepmc_dirs[i]}" && pwd); done
+if (( ${#hepmc_dirs[@]} )) && [[ -n ${FSR_HERWIG_RESULTS:-} ]]; then
+  echo "Choose either existing HepMC inputs or merged Herwig YODAs." >&2
+  exit 1
+fi
 previous=
 samples=("${shower_samples[@]}")
 if [[ -n ${FSR_HERWIG_RESULTS:-} ]]; then
@@ -56,7 +63,7 @@ CONFIG
 {
   echo "CONFIG dagman.config"
   node build build all all 4096
-  node build_pythia build_pythia all all 4096
+  if (( ! ${#hepmc_dirs[@]} )); then node build_pythia build_pythia all all 4096; fi
   node plot plot all all 4096
   for sample in "${samples[@]}"; do
     node "merge_$sample" merge "$sample" all 8192
@@ -64,10 +71,24 @@ CONFIG
       printf -v chunk '%03d' "$i"
       mkdir -p "hepmc/$chunk" "yoda/$chunk"
       id=${sample}_$chunk
-      node "s_$id" shower "$sample" "$chunk" 2048
-      if [[ $sample == pythia_* ]]; then echo "PARENT build_pythia CHILD s_$id"; fi
+      parents=build
+      if (( ${#hepmc_dirs[@]} )); then
+        input=
+        for dir in "${hepmc_dirs[@]}"; do
+          for suffix in hepmc hepmc.gz; do
+            file=$dir/$chunk/$sample.$suffix
+            if [[ -s $file ]]; then input=$file; break 2; fi
+          done
+        done
+        [[ -n $input ]] || { echo "Missing HepMC for $id" >&2; exit 1; }
+        ln -s "$input" "hepmc/$chunk/"
+      else
+        node "s_$id" shower "$sample" "$chunk" 2048
+        if [[ $sample == pythia_* ]]; then echo "PARENT build_pythia CHILD s_$id"; fi
+        parents="build s_$id"
+      fi
       node "r_$id" rivet "$sample" "$chunk" 2048
-      echo "PARENT build s_$id CHILD r_$id"
+      echo "PARENT $parents CHILD r_$id"
       echo "PARENT r_$id CHILD merge_$sample"
     done
     echo "PARENT merge_$sample CHILD plot"
