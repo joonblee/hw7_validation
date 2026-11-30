@@ -4,3 +4,4 @@ Status: UNVALIDATED
 Beams: [[e-, e+], [e+, e-]]
 Options:
  - MODE=one,full
+Reentrant: true

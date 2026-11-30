@@ -50,3 +50,17 @@ Integrating the AK4 plane over 0 ≤ ln(R/ΔR) < 8 and 0 ≤ ln(kT/GeV) < 4.5 gi
 The opposite Born quark defines the pre-shower recoil parton. At Born level its AK4 jet has the same momentum. Follow the same-flavour line to the final quark and identify its AK4 jet by constituent identity. Plot the final quark and jet transverse momenta and their pseudorapidity–azimuth displacements from the Born spectator. In full mode the displacement includes subsequent evolution. In the uploaded files the recoil was resolved for 984 angular and 985 dipole one-emission events, and 225 angular and 424 dipole full-shower events out of 1,000 per sample.
 
 The PDF shows one-emission, full-shower, and combined comparisons in that order. Each lower panel divides dipole by angular within the same shower mode. Dashed lines denote one emission and solid lines denote full showers. Undefined ratios are blank. Lund ratio maps use a common colour range from 0 to 2 with saturation above 2.
+
+## HTCondor production
+
+From this directory on the tamsa submit host run:
+
+```bash
+./submit_condor.sh
+```
+
+The script creates a timestamped campaign directory on shared storage, snapshots the input LHE, cards and analysis code, and submits a DAG. Supply a fresh directory name as the first argument to choose a different location. The default Singularity image, bind mount and activation script follow the repository's tamsa configuration. Override them with FSR_IMAGE, FSR_BIND and FSR_ACTIVATE as needed. FSR_PREPARE_ONLY=1 writes a DAG for later submission with `condor_submit_dag workflow.dag` from the campaign directory.
+
+Each of 100 chunks (000–099) contains one 1,000-event HepMC per shower configuration. Seed = 41001 + 4 × chunk + configuration index, with indices 0–3 in the order angular_one, dipole_one, angular_full, dipole_full. Retries reproduce their original seed. A Rivet job follows each shower job and reuses the plugin built once for the campaign. Each model's merge job uses `rivet-merge -e` on its 100 YODAs, then reruns the analysis finalisation on pooled raw counters and histograms. Event counts are checked at the HepMC, YODA and merged-YODA stages.
+
+The campaign retains `hepmc/NNN/MODE.hepmc`, `yoda/NNN/MODE.yoda`, four 100,000-event YODAs under `results/`, the final `results/shower_comparison.pdf` and Condor logs under `logs/`. To redraw from a completed campaign in the same Rivet environment, run `python3 plot_rivet.py /path/to/campaign/results`.

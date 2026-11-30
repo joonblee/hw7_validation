@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Submit from a host with DAGMan and shared access to the tamsa installation.
+set -euo pipefail
+src=$(cd "$(dirname "$0")" && pwd)
+campaign=${1:-$src/condor_$(date +%Y%m%d_%H%M%S)}
+image=${FSR_IMAGE:-/data6/Users/joonblee/hw_singularity/herwig_sandbox}
+activate=${FSR_ACTIVATE:-/data6/Users/joonblee/hw_singularity/bin/activate}
+bind=${FSR_BIND:-/data6/Users/joonblee:/data6/Users/joonblee}
+n=$(gzip -dc "$src/unweighted_events.lhe.gz" | awk '/^[[:space:]]*<event([[:space:]>])/{n++} END{print n+0}')
+[[ $n == 1 ]] || { echo "Expected a single LHE event, found $n" >&2; exit 1; }
+mkdir "$campaign"
+cd "$campaign"
+mkdir -p source logs work plugin results
+cp "$src"/*.in "$src"/{unweighted_events.lhe.gz,EE_UUBAR_FSR.cc,EE_UUBAR_FSR.info,plot_rivet.py,rivet_common.sh,condor_worker.sh} source/
+cat > worker.sub <<SUB
+universe = vanilla
+executable = source/condor_worker.sh
+arguments = \$(stage) \$(sample) \$(chunk)
+environment = "FSR_ACTIVATE=$activate"
+should_transfer_files = NO
++SingularityImage = "$image"
++SingularityBind = "$bind"
+request_cpus = 1
+request_memory = \$(memory)
+log = logs/events.log
+output = logs/\$(stage)_\$(sample)_\$(chunk).out
+error = logs/\$(stage)_\$(sample)_\$(chunk).err
+queue
+SUB
+node() {
+  echo "JOB $1 worker.sub"
+  echo "VARS $1 stage=\"$2\" sample=\"$3\" chunk=\"$4\" memory=\"$5\""
+  echo "RETRY $1 2"
+}
+{
+  node build build all all 4096
+  node plot plot all all 4096
+  for sample in angular_one dipole_one angular_full dipole_full; do
+    node "merge_$sample" merge "$sample" all 8192
+    for i in {0..99}; do
+      printf -v chunk '%03d' "$i"
+      mkdir -p "hepmc/$chunk" "yoda/$chunk"
+      id=${sample}_$chunk
+      node "s_$id" shower "$sample" "$chunk" 2048
+      node "r_$id" rivet "$sample" "$chunk" 2048
+      echo "PARENT build s_$id CHILD r_$id"
+      echo "PARENT r_$id CHILD merge_$sample"
+    done
+    echo "PARENT merge_$sample CHILD plot"
+  done
+} > workflow.dag
+if [[ ${FSR_PREPARE_ONLY:-0} == 1 ]]; then echo "Prepared $PWD/workflow.dag"; exit 0; fi
+condor_submit_dag workflow.dag
+echo "Campaign: $PWD"

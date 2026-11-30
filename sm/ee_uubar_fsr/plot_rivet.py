@@ -6,6 +6,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
+from matplotlib.patches import Patch
 from matplotlib.colors import LogNorm
 import numpy as np
 import yoda
@@ -60,13 +61,14 @@ def overlays(pdf, data, heading, panels, ylabel):
         for mode in ("one","full"):
             if "angular_"+mode not in densities: continue
             a, d = densities["angular_"+mode], densities["dipole_"+mode]
-            rx.stairs(ratio(d,a), edges, linestyle=SAMPLES["dipole_"+mode][2], color="#54416d", baseline=None)
+            rx.stairs(ratio(d,a), edges, linestyle=SAMPLES["dipole_"+mode][2], color="#54416d", baseline=None, label="Dip./Ang. · "+mode)
+        ax.legend(frameon=False, fontsize=7)
+        rx.legend(frameon=False, fontsize=6, loc="upper right")
         rx.axhline(1,color="gray",lw=.7)
         rx.set(xlabel=xlabel,ylabel="Dip./Ang.")
         ax.set( ylabel=ylabel, title=title, ylim=(0, None))
     for ax in axes[len(panels):]+ratios[len(panels):]:
         ax.set_visible(False)
-    axes[0].legend(frameon=False, fontsize=8)
     fig.suptitle(heading)
     pdf.savefig(fig)
     plt.close(fig)
@@ -92,6 +94,7 @@ def plane_page(pdf, data, tag, radius):
     norm = LogNorm(positives.min(), max(positives.max(), positives.min()*1.01)) if positives.size else None
     for ax, m, (label, _, _) in zip(axes, maps, [SAMPLES[k] for k in data]):
         im = ax.pcolormesh(x, y, np.ma.masked_less_equal(m, 0), rasterized=True, norm=norm, cmap="viridis")
+        ax.legend(handles=[Patch(color="teal", label=label)], fontsize=8)
         ax.set(xlabel=ANGLE, ylabel=LOGKT, title=label)
     fig.colorbar(im, ax=axes, label=r"$1/N_{\rm jet}\;d^2N/(dx\,dy)$")
     from matplotlib.colors import TwoSlopeNorm
@@ -101,6 +104,7 @@ def plane_page(pdf, data, tag, radius):
         im = ax.pcolormesh(x,y,np.ma.masked_invalid(r),cmap="coolwarm",
                            norm=TwoSlopeNorm(vmin=0,vcenter=1,vmax=2),rasterized=True)
         ax.set(xlabel=ANGLE,ylabel=LOGKT,title="Dipole / Angular · "+list(data)[i].split("_")[-1])
+        ax.legend(handles=[Patch(color="lightgray",label="Dipole / Angular · "+list(data)[i].split("_")[-1])], fontsize=8)
         fig.colorbar(im,ax=ax,extend="max")
     fig.suptitle(f"Primary Lund plane · parton jets · R = {radius:g}")
     pdf.savefig(fig)
