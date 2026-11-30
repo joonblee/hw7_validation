@@ -40,6 +40,7 @@ def load(directory, herwig_only=False):
         objects = yoda.read(str(directory / (sample + ".yoda")))
         data[sample] = {k.rsplit("/", 1)[-1]: v for k, v in objects.items()
                         if k.startswith("/EE_UUBAR_FSR") and "[" not in k}
+        data[sample]["_n_events"] = objects["/RAW/_EVTCOUNT"].numEntries()
         if "ak4_plane" not in data[sample]:
             raise ValueError("Missing nominal histograms for " + sample)
     return data
@@ -61,6 +62,42 @@ def comparisons(data):
                 yield num, den, label + " · " + mode, colour
 
 
+RATIO_RANGE = (0.0, 2.0)
+MIN_RATIO_DENOMINATOR = 10
+REBIN = {
+    "first_g_pt": 2,
+    "first_g_energy": 2,
+    "first_mother_g_dr": 2,
+    "first_z_g": 2,
+    "first_kt": 2,
+    "recoil_before_pt": 2,
+    "recoil_parton_pt": 2,
+    "recoil_jet_pt": 2,
+    "recoil_parton_dr": 2,
+    "recoil_jet_dr": 2,
+    "ak4_pt": 2,
+    "ak4_eta": 2,
+}
+
+
+def rebin_density(hist, factor):
+    edges = np.asarray(hist.xEdges())
+    widths = np.diff(edges)
+    values = np.asarray([bin_density(b, width)
+                         for b, width in zip(hist.bins(), widths)])
+    if factor <= 1:
+        return edges, values, widths
+    groups = [np.arange(start, min(start + factor, len(values)))
+              for start in range(0, len(values), factor)]
+    new_edges = np.asarray([edges[group[0]] for group in groups] + [edges[-1]])
+    new_widths = np.diff(new_edges)
+    rebinned = np.asarray([
+        np.sum(values[group] * widths[group]) / new_widths[i]
+        for i, group in enumerate(groups)
+    ])
+    return new_edges, rebinned, new_widths
+
+
 def overlays(pdf, data, heading, panels, ylabel):
     cols = min(3, len(panels))
     rows = (len(panels) + cols - 1) // cols
@@ -73,25 +110,42 @@ def overlays(pdf, data, heading, panels, ylabel):
         for sample in data:
             label, colour, style = SAMPLES[sample]
             h = data[sample][key]
-            edges = np.array(h.xEdges())
-            density = [bin_density(b, w) for b, w in zip(h.bins(), np.diff(edges))]
-            densities[sample] = np.asarray(density)
-            ax.stairs(density, edges, color=colour, linestyle=style, label=label)
+            factor = REBIN.get(key, 1)
+            sample_edges, density, widths = rebin_density(h, factor)
+            edges = sample_edges
+            densities[sample] = density
+            ax.stairs(density, sample_edges, color=colour, linestyle=style, label=label)
         rx.sharex(ax)
         ax.tick_params(labelbottom=False)
         for num, den, label, colour in comparisons(data):
-            rx.stairs(ratio(densities[num], densities[den]), edges, linestyle=SAMPLES[num][2],
+            values = ratio(densities[num], densities[den])
+            denominator_counts = densities[den] * widths * data[den]["_n_events"]
+            values[denominator_counts < MIN_RATIO_DENOMINATOR] = np.nan
+            rx.stairs(values, edges, linestyle=SAMPLES[num][2],
                       color=colour, baseline=None, label=label)
         ax.legend(frameon=False, fontsize=7)
         rx.legend(frameon=False, fontsize=6, loc="upper right", ncol=2)
         rx.axhline(1,color="gray",lw=.7)
-        rx.set(xlabel=xlabel,ylabel="Ratio")
-        ax.set( ylabel=ylabel, title=title, ylim=(0, None))
+        rx.set(xlabel=xlabel,ylabel="Ratio", ylim=RATIO_RANGE)
+        ax.set(ylabel=ylabel, title=title, xlim=panel_range(key, edges), ylim=(0, None))
     for ax in axes[len(panels):]+ratios[len(panels):]:
         ax.set_visible(False)
     fig.suptitle(heading)
     pdf.savefig(fig)
     plt.close(fig)
+
+
+def panel_range(key, edges):
+    ranges = {
+        "first_g_pt": (0, 80), "first_g_energy": (0, 80),
+        "first_mother_g_dr": (0, 4), "first_z_g": (0, 1),
+        "first_kt": (0, 60), "first_status": (-0.5, 2.5),
+        "recoil_before_pt": (0, 105), "recoil_parton_pt": (0, 105),
+        "recoil_jet_pt": (0, 105), "recoil_parton_dr": (0, 3),
+        "recoil_jet_dr": (0, 3), "ak4_pt": (0, 105),
+        "ak4_eta": (-3, 3),
+    }
+    return ranges.get(key, (edges[0], edges[-1]))
 
 
 def ratio(d, a):
@@ -124,16 +178,18 @@ def plane_page(pdf, data, tag, radius):
             im = ax.pcolormesh(x, y, np.ma.masked_less_equal(maps[sample], 0),
                                rasterized=True, norm=norm, cmap="viridis")
             ax.legend(handles=[Patch(color="teal", label=label)], fontsize=8)
-            ax.set(xlabel=ANGLE, ylabel=LOGKT, title=label)
+            ax.set(xlabel=ANGLE, ylabel=LOGKT, title=label, xlim=(0, 8), ylim=(0, 4.5))
         fig.colorbar(im, ax=axes, label=r"$1/N_{\rm jet}\;d^2N/(dx\,dy)$")
         pairs = list(comparisons(group))
         lower = grid[2*row+1, :].subgridspec(1, len(pairs))
         for col, (num, den, label, colour) in enumerate(pairs):
             ax = fig.add_subplot(lower[0, col])
             r = ratio(maps[num], maps[den])
+            denominator_counts = maps[den] * np.diff(x)[None, :] * np.diff(y)[:, None] * data[den]["_n_events"]
+            r[denominator_counts < MIN_RATIO_DENOMINATOR] = np.nan
             im = ax.pcolormesh(x, y, np.ma.masked_invalid(r), cmap="coolwarm",
                                norm=TwoSlopeNorm(vmin=0, vcenter=1, vmax=2), rasterized=True)
-            ax.set(xlabel=ANGLE, ylabel=LOGKT, title=label)
+            ax.set(xlabel=ANGLE, ylabel=LOGKT, title=label, xlim=(0, 8), ylim=(0, 4.5))
             ax.legend(handles=[Patch(color=colour, label=label)], fontsize=8)
             fig.colorbar(im, ax=ax, extend="max")
     fig.suptitle(f"Primary Lund plane · parton jets · R = {radius:g}")
