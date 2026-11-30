@@ -1,0 +1,10 @@
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+>>>> Toolkit for HEP Event Generation - ThePEG 2.3.0 <<<<<<<<<<<<<<<<<<<<<<<<<
+>>>> Mon Nov 30 10:18:56 2026                                             <<<<
+<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+
+>> Herwig e374bb88ef9c (default) / ThePEG 2.3.0
+
+* A warning exception occurred in the initialization of EventGenerator: 
+LesHouchesReader BornReader has the IDWTUP flag set to -4 which is not supported by this reader, the produced events may not be sampled correctly. It is up to sub-classes of LesHouchesReader to correctly convert to match IDWTUP +/- 1. Will try to make intelligent guesses to get correct statistics.
+In most cases this should be sufficient. Unset <interface>WeightWarnings</interface> to avoid this message,or set <interface>Weighted</interface> to on.
