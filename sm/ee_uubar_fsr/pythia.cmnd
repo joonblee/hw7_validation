@@ -1,0 +1,31 @@
+! Shared by pythia_one and pythia_full. See RIVET.md for the dipole comparison.
+Beams:frameType = 4
+Beams:strictLHEFscale = on
+Beams:setProductionScalesFromLHEF = off
+PDF:lepton = off
+
+PartonShowers:model = 1
+PartonLevel:FSR = on
+PartonLevel:ISR = off
+PartonLevel:MPI = off
+PartonLevel:Remnants = off
+ColourReconnection:reconnect = off
+HadronLevel:all = off
+TimeShower:QCDshower = on
+TimeShower:QEDshowerByQ = off
+TimeShower:QEDshowerByL = off
+TimeShower:QEDshowerByOther = off
+TimeShower:QEDshowerByGamma = off
+TimeShower:weakShower = off
+TimeShower:MEcorrections = off
+TimeShower:globalRecoil = off
+
+TimeShower:pTmaxMatch = 1
+TimeShower:pTmaxFudge = 1.
+TimeShower:pTmin = 1.014259
+TimeShower:alphaSvalue = 0.118
+TimeShower:alphaSorder = 2
+TimeShower:alphaSuseCMW = off
+TimeShower:renormMultFac = 1.
+StandardModel:alphaSnfmax = 6
+Random:setSeed = on

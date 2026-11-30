@@ -1,0 +1,5 @@
+read common.in
+set /Herwig/EventHandlers/BornHandler:CascadeHandler /Herwig/DipoleShower/DipoleShowerHandler
+set /Herwig/DipoleShower/DipoleShowerHandler:NEmissions 1
+set /Herwig/Analysis/HepMC:Filename dipole_one.hepmc
+saverun dipole_one /Herwig/Generators/EventGenerator

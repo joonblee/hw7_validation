@@ -1,0 +1,20 @@
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+>>>> Toolkit for HEP Event Generation - ThePEG 2.3.0 <<<<<<<<<<<<<<<<<<<<<<<<<
+>>>> Mon Nov 30 10:16:23 2026                                             <<<<
+<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+
+>> Herwig e374bb88ef9c (default) / ThePEG 2.3.0
+
+==============================================================================
+Statistics for Les Houches event handler 'BornHandler':
+                                       generated    number of    Cross-section
+                                          events     attempts             (nb)
+==============================================================================
+Total:                                      1000         1000       3.7683e-08
+==============================================================================
+Per Les Houches Reader breakdown:
+BornReader                                  1000         1000       3.7683e-08
+==============================================================================
+Warning: Result may be statistically incorrect since
+ the following LesHouchesReaders were oversampled:
+'BornReader' (by a factor 1000)
