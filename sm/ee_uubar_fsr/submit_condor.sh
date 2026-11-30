@@ -46,6 +46,7 @@ requirements = (TARGET.FileSystemDomain == "tamsa1-ib0" || TARGET.FileSystemDoma
 +SingularityBind = "$bind"
 request_cpus = 1
 request_memory = \$(memory)
+request_disk = 2GB
 log = logs/events.log
 output = logs/\$(stage)_\$(sample)_\$(chunk).out
 error = logs/\$(stage)_\$(sample)_\$(chunk).err
