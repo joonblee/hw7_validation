@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# DAG nodes run in the same campaign directory on shared storage.
+# Condor starts in its scratch directory. The executable is the shared snapshot.
 set -eo pipefail
+cd -- "$(dirname -- "$0")/.."
 campaign=$PWD
 src=$campaign/source
 if [[ -n ${FSR_ACTIVATE:-} ]]; then source "$FSR_ACTIVATE"; fi

@@ -27,12 +27,14 @@ fi
 cp "$src"/*.in "$src"/{unweighted_events.lhe.gz,pythia.cmnd,pythia_shower.cc,shower_common.sh,EE_UUBAR_FSR.cc,EE_UUBAR_FSR.info,plot_rivet.py,rivet_common.sh,condor_worker.sh} source/
 cat > worker.sub <<SUB
 universe = vanilla
-executable = source/condor_worker.sh
+executable = $PWD/source/condor_worker.sh
 arguments = \$(stage) \$(sample) \$(chunk)
 environment = "FSR_ACTIVATE=$activate"
-should_transfer_files = NO
-# Both tamsa filesystem domains mount the campaign and container under /data6.
-requirements = (TARGET.FileSystemDomain == "tamsa1-ib0" || TARGET.FileSystemDomain == "tamsa2-ib0")
+# Both hosts mount /data6. Use Condor transfer for stdout/stderr only.
+should_transfer_files = YES
+transfer_executable = False
+transfer_output_files = ""
+requirements = regexp("^tamsa[12](-ib0)?([.]|$)", TARGET.Machine, "i")
 +SingularityImage = "$image"
 +SingularityBind = "$bind"
 request_cpus = 1
