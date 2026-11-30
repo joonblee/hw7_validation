@@ -18,6 +18,8 @@ executable = source/condor_worker.sh
 arguments = \$(stage) \$(sample) \$(chunk)
 environment = "FSR_ACTIVATE=$activate"
 should_transfer_files = NO
+# Both tamsa filesystem domains mount the campaign and container under /data6.
+requirements = (TARGET.FileSystemDomain == "tamsa1-ib0" || TARGET.FileSystemDomain == "tamsa2-ib0")
 +SingularityImage = "$image"
 +SingularityBind = "$bind"
 request_cpus = 1
@@ -32,7 +34,12 @@ node() {
   echo "VARS $1 stage=\"$2\" sample=\"$3\" chunk=\"$4\" memory=\"$5\""
   echo "RETRY $1 2"
 }
+cat > dagman.config <<'CONFIG'
+DAGMAN_MAX_JOBS_SUBMITTED = 0
+DAGMAN_MAX_JOBS_IDLE = 0
+CONFIG
 {
+  echo "CONFIG dagman.config"
   node build build all all 4096
   node plot plot all all 4096
   for sample in angular_one dipole_one angular_full dipole_full; do
