@@ -58,7 +58,7 @@ case "$stage" in
       check_count "$file" 100000
       ln -s "$file" .
     done
-    python3 "$src/plot_rivet.py" .
+    "$src/plot_rivet.sh" .
     mv shower_comparison.pdf "$campaign/results/";;
   *) exit 2;;
 esac

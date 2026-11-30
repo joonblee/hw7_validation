@@ -19,4 +19,4 @@ fi
 for sample in "${shower_samples[@]}"; do
     run_sample "$sample" "$input" "$results/$sample.yoda"
 done
-python3 "$here/plot_rivet.py" "$results" "${plot_args[@]}"
+"$here/plot_rivet.sh" "$results" "${plot_args[@]}"

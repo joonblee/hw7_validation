@@ -7,7 +7,7 @@ cd sm/ee_uubar_fsr
 ./run_rivet.sh
 ```
 
-The script reads the six top-level HepMC files in `output/` (or the archived four if both Pythia files are absent) and writes one nominal YODA analysis per sample and a multipage `shower_comparison.pdf` to `rivet_results/`. It accepts alternate input and results directories as positional arguments. To redraw the PDF, run `python3 plot_rivet.py rivet_results`.
+The script reads the six top-level HepMC files in `output/` (or the archived four if both Pythia files are absent) and writes one nominal YODA analysis per sample and a multipage `shower_comparison.pdf` to `rivet_results/`. It accepts alternate input and results directories as positional arguments. To redraw an existing YODA set, run `./plot_rivet.sh rivet_results`. The wrapper loads the Python runtime and library paths associated with the active Rivet installation before running Matplotlib.
 
 ## Pythia 8 and Herwig dipole settings
 
@@ -99,4 +99,4 @@ All worker stages, including Herwig and Pythia shower generation, are eligible o
 
 Each of 100 chunks (000–099) contains one 1,000-event HepMC per shower configuration. Herwig seed = 41001 + 4 × chunk + configuration index, with indices 0–3 in the order angular_one, dipole_one, angular_full, dipole_full. Pythia uses 42001 + 2 × chunk for one emission and 42002 + 2 × chunk for the full shower. Retries reproduce their original seed. The Pythia executable is compiled once per campaign before its shower jobs. A Rivet job follows each shower job and reuses the plugin built once for the campaign. Each model's merge job uses `rivet-merge -e` on its 100 YODAs, then reruns the analysis finalisation on pooled raw counters and histograms. Event counts are checked at the HepMC, YODA and merged-YODA stages.
 
-The campaign retains `hepmc/NNN/MODE.hepmc`, `yoda/NNN/MODE.yoda`, six 100,000-event YODAs under `results/`, the final `results/shower_comparison.pdf` and Condor logs under `logs/`. To redraw from a completed campaign in the same Rivet environment, run `python3 plot_rivet.py /path/to/campaign/results`.
+The campaign retains `hepmc/NNN/MODE.hepmc`, `yoda/NNN/MODE.yoda`, six 100,000-event YODAs under `results/`, the final `results/shower_comparison.pdf` and Condor logs under `logs/`. To redraw from a completed campaign, run `./plot_rivet.sh /path/to/campaign/results`.

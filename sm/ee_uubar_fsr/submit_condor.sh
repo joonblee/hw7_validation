@@ -24,7 +24,7 @@ mkdir -p source logs work plugin results
 if [[ -n $previous ]]; then
   cp "$previous"/{angular_one,dipole_one,angular_full,dipole_full}.yoda results/
 fi
-cp "$src"/*.in "$src"/{unweighted_events.lhe.gz,pythia.cmnd,pythia_shower.cc,shower_common.sh,EE_UUBAR_FSR.cc,EE_UUBAR_FSR.info,plot_rivet.py,rivet_common.sh,condor_worker.sh} source/
+cp "$src"/*.in "$src"/{unweighted_events.lhe.gz,pythia.cmnd,pythia_shower.cc,shower_common.sh,EE_UUBAR_FSR.cc,EE_UUBAR_FSR.info,plot_rivet.py,plot_rivet.sh,rivet_common.sh,condor_worker.sh} source/
 cat > worker.sub <<SUB
 universe = vanilla
 executable = $PWD/source/condor_worker.sh
